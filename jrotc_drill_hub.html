@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarleton JROTC Drill Invitational — Planning Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --purple: #4F2683;
+    --purple-light: #7B4FBE;
+    --purple-dark: #2E1250;
+    --white: #ffffff;
+    --surface: #f7f5fb;
+    --surface2: #ede8f5;
+    --text: #1a1020;
+    --text-muted: #5a4d6e;
+    --border: rgba(79,38,131,0.12);
+    --concrete: #1a7d3c;
+    --concrete-bg: #e8f5ee;
+    --speculated: #856404;
+    --speculated-bg: #fff8e6;
+  }
+  body { font-family: 'Barlow', sans-serif; background: var(--surface); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--purple); padding: 2rem 2rem 1.5rem; position: relative; overflow: hidden; }
+  .header::before { content: ''; position: absolute; top:0;left:0;right:0;bottom:0; background: repeating-linear-gradient(45deg,transparent,transparent 10px,rgba(255,255,255,0.03) 10px,rgba(255,255,255,0.03) 20px); }
+  .header-inner { position: relative; z-index: 1; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+  .unit-badge { background: #fff; color: var(--purple); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; padding: 4px 12px; border-radius: 2px; }
+  .event-date { font-size: 13px; color: rgba(255,255,255,0.6); font-weight: 500; }
+  .header h1 { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(28px,5vw,48px); font-weight: 700; color: #fff; line-height: 1.1; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .header h1 span { color: #d4b0ff; }
+  .header-sub { font-size: 14px; color: rgba(255,255,255,0.65); }
+  .event-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+  .pill { background: rgba(255,255,255,0.15); border: 0.5px solid rgba(255,255,255,0.3); color: rgba(255,255,255,0.9); font-size: 12px; padding: 4px 10px; border-radius: 20px; font-weight: 500; }
+
+  /* NAV */
+  .nav-bar { background: var(--purple-dark); padding: 0 1.5rem; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .nav-bar::-webkit-scrollbar { display: none; }
+  .nav-btn { background: none; border: none; color: rgba(255,255,255,0.5); font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; padding: 12px 14px; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; transition: color 0.2s, border-color 0.2s; }
+  .nav-btn:hover { color: rgba(255,255,255,0.85); }
+  .nav-btn.active { color: #d4b0ff; border-bottom-color: #d4b0ff; }
+
+  /* CONTENT */
+  .content { padding: 1.5rem; max-width: 960px; margin: 0 auto; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .section-title { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--purple); margin-bottom: 1.25rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--purple-light); }
+
+  /* CARDS */
+  .card { background: #fff; border: 0.5px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+  .card-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.4rem; }
+  .card-value { font-size: 15px; font-weight: 500; }
+  .card-desc { font-size: 14px; color: var(--text-muted); margin-top: 4px; line-height: 1.5; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .stat-card { background: var(--surface2); border-radius: 8px; padding: 1rem; text-align: center; }
+  .stat-num { font-size: 28px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; color: var(--purple); }
+  .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+  .rule-list { list-style: none; }
+  .rule-list li { font-size: 14px; color: var(--text-muted); padding: 3px 0; padding-left: 14px; position: relative; line-height: 1.5; }
+  .rule-list li::before { content: '—'; position: absolute; left: 0; color: var(--purple-light); }
+
+  /* CHAIN OF COMMAND */
+  .coc-wrap { overflow-x: auto; }
+  .coc-wrap svg { display: block; max-width: 100%; }
+
+  /* TIMELINE */
+  .timeline { position: relative; }
+  .timeline::before { content: ''; position: absolute; left: 68px; top: 0; bottom: 0; width: 2px; background: var(--surface2); }
+  .tl-item { display: flex; gap: 1rem; margin-bottom: 1rem; position: relative; }
+  .tl-time { width: 60px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--text-muted); text-align: right; padding-top: 2px; }
+  .tl-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--purple); border: 2px solid var(--surface); flex-shrink: 0; margin-top: 3px; position: relative; z-index: 1; }
+  .tl-body { flex: 1; }
+  .tl-event { font-size: 15px; font-weight: 500; }
+  .tl-detail { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  /* EVENTS */
+  .event-category-label { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--purple-light); margin: 1.25rem 0 0.5rem; }
+  .event-card { background: #fff; border: 0.5px solid var(--border); border-left: 3px solid var(--purple); border-radius: 0 8px 8px 0; padding: 1rem 1.25rem; margin-bottom: 0.75rem; }
+  .event-card.sub { border-left-color: var(--purple-light); margin-left: 1rem; }
+  .event-name { font-family: 'Barlow Condensed', sans-serif; font-size: 17px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--purple); }
+  .event-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 5px; margin-bottom: 7px; }
+  .event-tag { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+  /* SCORING */
+  .score-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .score-table th { background: var(--purple); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; padding: 10px 12px; text-align: left; }
+  .score-table td { padding: 9px 12px; border-bottom: 0.5px solid var(--border); }
+  .score-table tr:last-child td { border-bottom: none; font-weight: 600; background: var(--surface2); }
+  .pts { font-weight: 600; color: var(--purple); text-align: right; }
+
+  /* TASK SYSTEM */
+  .task-legend { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .l-concrete { background: var(--concrete-bg); border: 1.5px solid var(--concrete); }
+  .l-speculated { background: var(--speculated-bg); border: 1.5px solid var(--speculated); }
+  .task-group { margin-bottom: 1.25rem; }
+  .task-group-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 6px 6px 0 0; font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; user-select: none; }
+  .tgh-concrete { background: var(--concrete-bg); color: var(--concrete); border: 0.5px solid rgba(26,125,60,0.2); }
+  .tgh-speculated { background: var(--speculated-bg); color: var(--speculated); border: 0.5px solid rgba(133,100,4,0.2); }
+  .task-group-body { border: 0.5px solid var(--border); border-top: none; border-radius: 0 0 6px 6px; overflow: hidden; }
+  .task-row { display: grid; grid-template-columns: 1fr 120px 90px 110px 90px; border-bottom: 0.5px solid var(--border); }
+  .task-row:last-child { border-bottom: none; }
+  .task-row.header-row { background: var(--surface2); }
+  .task-cell { padding: 9px 10px; font-size: 13px; display: flex; align-items: center; }
+  .task-cell.header { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); padding: 7px 10px; }
+  .task-name { font-size: 13px; font-weight: 500; }
+  .editable { background: transparent; border: none; font-family: 'Barlow', sans-serif; font-size: 13px; color: var(--text); width: 100%; outline: none; cursor: pointer; padding: 0; }
+  .editable:focus { background: var(--surface2); border-radius: 3px; padding: 2px 4px; cursor: text; }
+  .status-sel { font-family: 'Barlow', sans-serif; font-size: 11px; font-weight: 600; border: none; border-radius: 3px; padding: 3px 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; width: 100%; }
+  .st-todo { background: #f0f0f0; color: #888; }
+  .st-progress { background: #fff3cd; color: #856404; }
+  .st-done { background: #d4edda; color: #155724; }
+  .st-blocked { background: #fde8e8; color: #a32d2d; }
+  .toggle-arrow { font-size: 12px; transition: transform 0.2s; }
+  .collapsed .toggle-arrow { transform: rotate(-90deg); }
+  .collapsed .task-group-body { display: none; }
+
+  /* VENUE */
+  .room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .room-card { background: #fff; border: 0.5px solid var(--border); border-radius: 8px; padding: 1rem; }
+  .room-name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .room-use { font-size: 13px; color: var(--text-muted); }
+
+  /* BUDGET */
+  .budget-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; }
+  .budget-row:last-child { border-bottom: none; }
+  .budget-category { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 1rem; margin-bottom: 4px; }
+  .budget-amount { font-weight: 600; }
+  .income { color: #1a7d3c; }
+  .expense { color: #b04a0c; }
+  .budget-total { display: flex; justify-content: space-between; padding: 12px 0; font-weight: 700; font-size: 16px; border-top: 2px solid var(--border); margin-top: 8px; }
+
+  /* REGISTRATION */
+  .reg-step { display: flex; gap: 1rem; margin-bottom: 1rem; align-items: flex-start; }
+  .step-num { width: 32px; height: 32px; border-radius: 50%; background: var(--purple); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step-title { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+  .step-detail { font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+
+  /* FUNDRAISING */
+  .fund-goal { text-align: center; padding: 1.5rem; background: var(--surface2); border-radius: 8px; margin-bottom: 1rem; }
+  .fund-total { font-family: 'Barlow Condensed', sans-serif; font-size: 40px; font-weight: 700; color: var(--purple); }
+  .fund-label { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+  .progress-bar-wrap { background: #e0e0e0; border-radius: 4px; height: 10px; margin: 1rem 0; }
+  .progress-bar-fill { height: 10px; border-radius: 4px; background: var(--purple); width: 15%; }
+
+  /* AI TOOLS */
+  .ai-panel { background: #fff; border: 0.5px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 1rem; }
+  .ai-header { background: var(--purple-dark); padding: 0.75rem 1rem; display: flex; align-items: center; gap: 8px; }
+  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #d4b0ff; }
+  .ai-title { color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0.5px; }
+  .ai-body { padding: 1rem; }
+  .ai-btn { display: inline-block; background: var(--purple); color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; padding: 8px 16px; cursor: pointer; margin-top: 8px; font-family: 'Barlow', sans-serif; }
+  .ai-btn:hover { background: var(--purple-light); }
+  .ai-output { background: var(--surface); border-radius: 6px; padding: 1rem; font-size: 14px; line-height: 1.6; margin-top: 1rem; display: none; white-space: pre-wrap; }
+  .ai-loading { color: var(--text-muted); font-style: italic; }
+  .select-style { font-family: 'Barlow', sans-serif; font-size: 14px; padding: 8px 10px; border: 0.5px solid var(--border); border-radius: 6px; background: #fff; color: var(--text); width: 100%; margin-bottom: 8px; cursor: pointer; }
+
+  /* CONTACT */
+  .contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+  .contact-card { background: #fff; border: 0.5px solid var(--border); border-radius: 8px; padding: 1.25rem; }
+  .contact-role { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--purple-light); margin-bottom: 4px; }
+  .contact-name { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .contact-info { font-size: 13px; color: var(--text-muted); line-height: 1.8; }
+  .contact-info a { color: var(--purple); text-decoration: none; }
+  .contact-info a:hover { text-decoration: underline; }
+  .contact-note { font-size: 12px; color: var(--text-muted); margin-top: 6px; font-style: italic; }
+
+  @media (max-width: 600px) {
+    .task-row { grid-template-columns: 1fr 80px 70px 90px; }
+    .task-row .task-cell:last-child { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-top">
+      <span class="unit-badge">Tarleton State University · ROTC</span>
+      <span class="event-date">Oct–Nov 2025 · Stephenville, TX</span>
+    </div>
+    <h1>JROTC Drill <span>Invitational</span></h1>
+    <p class="header-sub">Tarleton State University · Hosted by the Texan Corps of Cadets</p>
+    <div class="event-pills">
+      <span class="pill">PT</span>
+      <span class="pill">Armed Reg</span>
+      <span class="pill">Armed Ex</span>
+      <span class="pill">Unarmed Reg</span>
+      <span class="pill">Unarmed Ex</span>
+      <span class="pill">Color Guard Male</span>
+      <span class="pill">Color Guard Female</span>
+      <span class="pill">Inspection</span>
+    </div>
+  </div>
+</div>
+
+<div class="nav-bar">
+  <button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+  <button class="nav-btn" onclick="showSection('command')">Chain of Command</button>
+  <button class="nav-btn" onclick="showSection('schedule')">Schedule</button>
+  <button class="nav-btn" onclick="showSection('events')">Events & Rules</button>
+  <button class="nav-btn" onclick="showSection('scoring')">Scoring</button>
+  <button class="nav-btn" onclick="showSection('venue')">Venue</button>
+  <button class="nav-btn" onclick="showSection('tasks')">Team Tasks</button>
+  <button class="nav-btn" onclick="showSection('budget')">Budget</button>
+  <button class="nav-btn" onclick="showSection('registration')">Registration</button>
+  <button class="nav-btn" onclick="showSection('fundraising')">Fundraising</button>
+  <button class="nav-btn" onclick="showSection('contact')">Contact</button>
+  <button class="nav-btn" onclick="showSection('ai')">AI Tools</button>
+</div>
+
+<div class="content">
+
+  <!-- OVERVIEW -->
+  <div class="section active" id="section-overview">
+    <p class="section-title">Competition Overview</p>
+    <div class="grid-3">
+      <div class="stat-card"><div class="stat-num">TBD</div><div class="stat-label">Schools invited</div></div>
+      <div class="stat-card"><div class="stat-num">8</div><div class="stat-label">Event categories</div></div>
+      <div class="stat-card"><div class="stat-num">1</div><div class="stat-label">Day · Saturday</div></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Mission</div>
+      <div class="card-value">Host a competitive, professional JROTC drill invitational at Tarleton State</div>
+      <div class="card-desc">Organized by the Texan Corps of Cadets. Events span PT, armed and unarmed regulation and exhibition drill, male and female color guard, and uniform inspection.</div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-label">Host unit</div><div class="card-value">Tarleton State University ROTC</div><div class="card-desc">Planning team of 5 cadets led by C/Martinez, Drill Meet Director.</div></div>
+      <div class="card"><div class="card-label">Location</div><div class="card-value">Tarleton State University, Stephenville TX</div><div class="card-desc">Venue pending facilities reservation. Drill pads, gym, and classroom spaces under consideration.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Things still to nail down</div>
+      <div class="card-desc" style="margin-top:0;">
+        <ul class="rule-list">
+          <li>Liability waivers for visiting minors — required for hosting high schoolers on campus</li>
+          <li>Judges — need certified or experienced judges per event (ideally 3 per panel)</li>
+          <li>Awards ceremony — trophies, ribbons per category, PA system, MC script</li>
+          <li>Parking and school bus coordination for visiting teams</li>
+          <li>First aid / medical standby during events</li>
+          <li>Photography and videography</li>
+          <li>Separate hospitality area for coaches and chaperones</li>
+          <li>Protest / challenge procedure if a school disputes a score</li>
+          <li>Weather contingency if outdoor drill is rained out</li>
+          <li>Tarleton admin approval and facilities reservation (book early)</li>
+          <li>PT event logistics — timing equipment, course layout, safety protocol</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAIN OF COMMAND -->
+  <div class="section" id="section-command">
+    <p class="section-title">Chain of Command</p>
+    <div class="coc-wrap">
+      <svg width="100%" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#9E9E9E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <!-- Tier labels -->
+        <text x="28" y="90" font-size="12" fill="#9a8fb0" font-family="Barlow, sans-serif">Oversight</text>
+        <text x="28" y="215" font-size="12" fill="#9a8fb0" font-family="Barlow, sans-serif">Oversight</text>
+        <text x="28" y="315" font-size="12" fill="#9a8fb0" font-family="Barlow, sans-serif">Director</text>
+        <text x="28" y="415" font-size="12" fill="#9a8fb0" font-family="Barlow, sans-serif">Staff</text>
+        <!-- Dividers -->
+        <line x1="28" y1="155" x2="652" y2="155" stroke="#e0d8f0" stroke-width="0.5" stroke-dasharray="4 4"/>
+        <line x1="28" y1="255" x2="652" y2="255" stroke="#e0d8f0" stroke-width="0.5" stroke-dasharray="4 4"/>
+        <line x1="28" y1="360" x2="652" y2="360" stroke="#e0d8f0" stroke-width="0.5" stroke-dasharray="4 4"/>
+        <!-- Dimmit -->
+        <rect x="220" y="55" width="240" height="64" rx="8" fill="#ede8f5" stroke="#7B4FBE" stroke-width="0.5"/>
+        <text x="340" y="83" text-anchor="middle" font-size="14" font-weight="600" fill="#2E1250" font-family="Barlow, sans-serif">C/Dimmit</text>
+        <text x="340" y="103" text-anchor="middle" font-size="12" fill="#534AB7" font-family="Barlow, sans-serif">Commandant, Drill Competition</text>
+        <!-- Connector -->
+        <line x1="340" y1="119" x2="340" y2="171" stroke="#9E9E9E" stroke-width="1" marker-end="url(#arr)"/>
+        <!-- Kurt -->
+        <rect x="220" y="171" width="240" height="64" rx="8" fill="#e6f1fb" stroke="#185FA5" stroke-width="0.5"/>
+        <text x="340" y="199" text-anchor="middle" font-size="14" font-weight="600" fill="#0C447C" font-family="Barlow, sans-serif">C/Kurt</text>
+        <text x="340" y="219" text-anchor="middle" font-size="12" fill="#185FA5" font-family="Barlow, sans-serif">Wainwright Commander</text>
+        <!-- Connector -->
+        <line x1="340" y1="235" x2="340" y2="271" stroke="#9E9E9E" stroke-width="1" marker-end="url(#arr)"/>
+        <!-- Martinez -->
+        <rect x="220" y="271" width="240" height="64" rx="8" fill="#f1efe8" stroke="#5F5E5A" stroke-width="1"/>
+        <text x="340" y="299" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A" font-family="Barlow, sans-serif">C/Martinez</text>
+        <text x="340" y="319" text-anchor="middle" font-size="12" fill="#5F5E5A" font-family="Barlow, sans-serif">Drill Meet Director</text>
+        <!-- Branch lines -->
+        <line x1="340" y1="335" x2="340" y2="350" stroke="#9E9E9E" stroke-width="1"/>
+        <line x1="170" y1="350" x2="510" y2="350" stroke="#9E9E9E" stroke-width="1"/>
+        <line x1="170" y1="350" x2="170" y2="376" stroke="#9E9E9E" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="340" y1="350" x2="340" y2="376" stroke="#9E9E9E" stroke-width="1" marker-end="url(#arr)"/>
+        <line x1="510" y1="350" x2="510" y2="376" stroke="#9E9E9E" stroke-width="1" marker-end="url(#arr)"/>
+        <!-- Serrano -->
+        <rect x="80" y="376" width="180" height="64" rx="8" fill="#f1efe8" stroke="#B4B2A9" stroke-width="0.5"/>
+        <text x="170" y="400" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A" font-family="Barlow, sans-serif">C/Serrano</text>
+        <text x="170" y="416" text-anchor="middle" font-size="12" fill="#5F5E5A" font-family="Barlow, sans-serif">Drill Coordinator</text>
+        <text x="170" y="430" text-anchor="middle" font-size="11" fill="#888780" font-family="Barlow, sans-serif">2nd in command</text>
+        <!-- Hankins -->
+        <rect x="250" y="376" width="180" height="64" rx="8" fill="#f1efe8" stroke="#B4B2A9" stroke-width="0.5"/>
+        <text x="340" y="400" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A" font-family="Barlow, sans-serif">C/Hankins</text>
+        <text x="340" y="418" text-anchor="middle" font-size="12" fill="#5F5E5A" font-family="Barlow, sans-serif">Personnel Coordinator</text>
+        <!-- Kowalski -->
+        <rect x="420" y="376" width="180" height="64" rx="8" fill="#f1efe8" stroke="#B4B2A9" stroke-width="0.5"/>
+        <text x="510" y="400" text-anchor="middle" font-size="14" font-weight="600" fill="#2C2C2A" font-family="Barlow, sans-serif">C/Kowalski</text>
+        <text x="510" y="418" text-anchor="middle" font-size="12" fill="#5F5E5A" font-family="Barlow, sans-serif">Area Coordinator</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div class="section" id="section-schedule">
+    <p class="section-title">Day-of Schedule</p>
+    <div class="card"><div class="card-label">Competition Day · Saturday (Date TBD)</div></div>
+    <div class="timeline">
+      <div class="tl-item"><div class="tl-time">0600</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Staff & volunteer check-in</div><div class="tl-detail">Cadets, judges, and event staff report. Final walkthrough of all venues.</div></div></div>
+      <div class="tl-item"><div class="tl-time">0630</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Concession / grill team setup</div><div class="tl-detail">Grill team arrives early, preps food, and is ready before schools arrive.</div></div></div>
+      <div class="tl-item"><div class="tl-time">0730</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Schools arrive & registration</div><div class="tl-detail">Team check-in, credential verification, schedule and wristband distribution.</div></div></div>
+      <div class="tl-item"><div class="tl-time">0830</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Opening ceremony</div><div class="tl-detail">Color guard presentation, welcome remarks, rules briefing for all commanders.</div></div></div>
+      <div class="tl-item"><div class="tl-time">0900</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">PT event</div><div class="tl-detail">Physical fitness event — all competing cadets rotate through stations or run course.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1000</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Inspection</div><div class="tl-detail">Uniform and equipment inspection — rotates through schools in parallel rooms.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1030</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Regulation drill — Unarmed & Armed</div><div class="tl-detail">Both categories run sequentially. Schools compete in draw order.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1200</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Lunch break — concessions open</div><div class="tl-detail">90 min. Grill team serves all attendees. Staff tabulates morning scores.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1330</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Color guard — Male & Female</div><div class="tl-detail">Both categories run back to back on the main drill pad.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1445</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Exhibition drill — Unarmed & Armed</div><div class="tl-detail">Creative/freestyle performances. Both categories compete in draw order.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1630</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Score tabulation & protest window</div><div class="tl-detail">Final scores verified. 15-minute window for formal score challenges.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1700</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Awards ceremony</div><div class="tl-detail">Trophy and ribbon presentation per event category. Photos. Closing remarks.</div></div></div>
+      <div class="tl-item"><div class="tl-time">1800</div><div class="tl-dot"></div><div class="tl-body"><div class="tl-event">Venue cleared</div><div class="tl-detail">All schools depart. Staff breakdown. After-action review.</div></div></div>
+    </div>
+  </div>
+
+  <!-- EVENTS -->
+  <div class="section" id="section-events">
+    <p class="section-title">Events & Regulations</p>
+    <div class="event-category-label">Physical Training</div>
+    <div class="event-card">
+      <div class="event-name">PT — Physical Fitness</div>
+      <div class="event-meta"><span class="event-tag">Individual scoring</span><span class="event-tag">All cadets compete</span><span class="event-tag">~60 min total</span></div>
+      <ul class="rule-list">
+        <li>Events TBD — push-ups, sit-ups, and run are standard JROTC PT format</li>
+        <li>Scored on Army FM 7-22 or branch-equivalent standards scaled for age/gender</li>
+        <li>Timing equipment required for run event</li>
+        <li>Medical screening recommended — any cadet with a profile sits out</li>
+        <li>Course layout and safety marshals must be established before event day</li>
+      </ul>
+    </div>
+    <div class="event-category-label">Regulation Drill</div>
+    <div class="event-card sub">
+      <div class="event-name">Unarmed Regulation</div>
+      <div class="event-meta"><span class="event-tag">8–12 cadets</span><span class="event-tag">No rifles</span><span class="event-tag">~10 min</span></div>
+      <ul class="rule-list">
+        <li>Commands from approved JROTC drill manual only</li>
+        <li>Prescribed sequence plus commander-selected movements</li>
+        <li>Demerits for missed commands, alignment breaks, boundary violations</li>
+        <li>Commander evaluated separately on presence and voice</li>
+      </ul>
+    </div>
+    <div class="event-card sub">
+      <div class="event-name">Armed Regulation</div>
+      <div class="event-meta"><span class="event-tag">8–12 cadets</span><span class="event-tag">Rifles required</span><span class="event-tag">~10 min</span></div>
+      <ul class="rule-list">
+        <li>All rules of unarmed regulation apply</li>
+        <li>Rifles must be cleared and inspected by event staff before competition</li>
+        <li>Dropped weapon results in automatic point deduction</li>
+        <li>No live ammunition permitted on site under any circumstances</li>
+      </ul>
+    </div>
+    <div class="event-category-label">Exhibition Drill</div>
+    <div class="event-card sub">
+      <div class="event-name">Unarmed Exhibition</div>
+      <div class="event-meta"><span class="event-tag">Up to 16 cadets</span><span class="event-tag">No rifles</span><span class="event-tag">3–8 min</span></div>
+      <ul class="rule-list">
+        <li>Music permitted — submit audio file 48 hrs before event</li>
+        <li>Judged on creativity, synchronization, difficulty, and military bearing</li>
+        <li>No dangerous movements</li>
+        <li>Narration permitted but not required</li>
+      </ul>
+    </div>
+    <div class="event-card sub">
+      <div class="event-name">Armed Exhibition</div>
+      <div class="event-meta"><span class="event-tag">Up to 16 cadets</span><span class="event-tag">Rifles required</span><span class="event-tag">3–8 min</span></div>
+      <ul class="rule-list">
+        <li>All rules of unarmed exhibition apply</li>
+        <li>All equipment inspected and cleared before performance</li>
+        <li>Tosses and spins permitted — judges factor difficulty into scoring</li>
+        <li>Dropped rifle results in point deduction but performance continues</li>
+      </ul>
+    </div>
+    <div class="event-category-label">Color Guard</div>
+    <div class="event-card sub">
+      <div class="event-name">Color Guard — Male</div>
+      <div class="event-meta"><span class="event-tag">4 cadets</span><span class="event-tag">National + State/Unit colors</span><span class="event-tag">~6 min</span></div>
+      <ul class="rule-list">
+        <li>US flag carried on the marching right at all times</li>
+        <li>Proper posting and retiring of colors per US flag code</li>
+        <li>Judged on precision, bearing, flag handling, and uniformity</li>
+        <li>Rifles (if used) must be cleared prior; narration not permitted</li>
+      </ul>
+    </div>
+    <div class="event-card sub">
+      <div class="event-name">Color Guard — Female</div>
+      <div class="event-meta"><span class="event-tag">4 cadets</span><span class="event-tag">National + State/Unit colors</span><span class="event-tag">~6 min</span></div>
+      <ul class="rule-list">
+        <li>Same regulations as male color guard — separate competitive category</li>
+        <li>Judged by the same scoresheet and panel</li>
+        <li>Awards presented separately for each category</li>
+      </ul>
+    </div>
+    <div class="event-category-label">Inspection</div>
+    <div class="event-card">
+      <div class="event-name">Uniform Inspection</div>
+      <div class="event-meta"><span class="event-tag">Individual + team scoring</span><span class="event-tag">Full uniform required</span><span class="event-tag">~15 min per team</span></div>
+      <ul class="rule-list">
+        <li>Judges assess uniform serviceability, ribbons, rank insignia, and grooming</li>
+        <li>Cadets must know their unit, rank, and chain of command</li>
+        <li>Shoes polished to inspection standard</li>
+        <li>Deductions for unauthorized items, missing components, or incorrect wear</li>
+        <li>Commander held to a higher standard and scored separately</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- SCORING -->
+  <div class="section" id="section-scoring">
+    <p class="section-title">Scoring Sheets</p>
+    <div class="card" style="margin-bottom:1rem;"><div class="card-label">PT</div>
+      <table class="score-table" style="margin-top:0.75rem;">
+        <tr><th>Category</th><th style="text-align:right;">Max Pts</th></tr>
+        <tr><td>Push-ups (graded reps)</td><td class="pts">33</td></tr>
+        <tr><td>Sit-ups (graded reps)</td><td class="pts">33</td></tr>
+        <tr><td>Run (graded time)</td><td class="pts">34</td></tr>
+        <tr><td><strong>Total</strong></td><td class="pts">100</td></tr>
+      </table>
+    </div>
+    <div class="card" style="margin-bottom:1rem;"><div class="card-label">Regulation Drill (Unarmed & Armed)</div>
+      <table class="score-table" style="margin-top:0.75rem;">
+        <tr><th>Category</th><th style="text-align:right;">Max Pts</th></tr>
+        <tr><td>Execution of commands</td><td class="pts">25</td></tr>
+        <tr><td>Military bearing & dress</td><td class="pts">20</td></tr>
+        <tr><td>Alignment & dress of formation</td><td class="pts">20</td></tr>
+        <tr><td>Timing & cadence</td><td class="pts">15</td></tr>
+        <tr><td>Commander presence & voice</td><td class="pts">10</td></tr>
+        <tr><td>Sequence difficulty (selected)</td><td class="pts">10</td></tr>
+        <tr><td><strong>Total</strong></td><td class="pts">100</td></tr>
+      </table>
+    </div>
+    <div class="card" style="margin-bottom:1rem;"><div class="card-label">Exhibition Drill (Unarmed & Armed)</div>
+      <table class="score-table" style="margin-top:0.75rem;">
+        <tr><th>Category</th><th style="text-align:right;">Max Pts</th></tr>
+        <tr><td>Creativity & originality</td><td class="pts">25</td></tr>
+        <tr><td>Synchronization</td><td class="pts">25</td></tr>
+        <tr><td>Difficulty of movements</td><td class="pts">20</td></tr>
+        <tr><td>Military bearing</td><td class="pts">15</td></tr>
+        <tr><td>Overall impression</td><td class="pts">15</td></tr>
+        <tr><td><strong>Total</strong></td><td class="pts">100</td></tr>
+      </table>
+    </div>
+    <div class="card" style="margin-bottom:1rem;"><div class="card-label">Color Guard (Male & Female)</div>
+      <table class="score-table" style="margin-top:0.75rem;">
+        <tr><th>Category</th><th style="text-align:right;">Max Pts</th></tr>
+        <tr><td>Flag protocol adherence</td><td class="pts">30</td></tr>
+        <tr><td>Precision & uniformity</td><td class="pts">25</td></tr>
+        <tr><td>Military bearing</td><td class="pts">20</td></tr>
+        <tr><td>Equipment handling</td><td class="pts">15</td></tr>
+        <tr><td>Overall presentation</td><td class="pts">10</td></tr>
+        <tr><td><strong>Total</strong></td><td class="pts">100</td></tr>
+      </table>
+    </div>
+    <div class="card"><div class="card-label">Inspection</div>
+      <table class="score-table" style="margin-top:0.75rem;">
+        <tr><th>Category</th><th style="text-align:right;">Max Pts</th></tr>
+        <tr><td>Uniform wear & serviceability</td><td class="pts">30</td></tr>
+        <tr><td>Grooming standards</td><td class="pts">20</td></tr>
+        <tr><td>Knowledge of rank & chain of command</td><td class="pts">20</td></tr>
+        <tr><td>Ribbons & insignia (correct wear)</td><td class="pts">15</td></tr>
+        <tr><td>Commander performance</td><td class="pts">15</td></tr>
+        <tr><td><strong>Total</strong></td><td class="pts">100</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- VENUE -->
+  <div class="section" id="section-venue">
+    <p class="section-title">Venue & Room Layout</p>
+    <div class="card"><div class="card-label">Venue status</div><div class="card-value">Pending facilities reservation</div><div class="card-desc">Coordinate with Tarleton facilities management 60+ days out. Confirm drill pad dimensions for regulation minimums (typically 60×60 ft). PT course requires outdoor space with safe running surface.</div></div>
+    <div class="room-grid">
+      <div class="room-card"><div class="room-name">Drill Pad / Gym Floor</div><div class="room-use">Regulation drill, Exhibition drill, Color guard</div></div>
+      <div class="room-card"><div class="room-name">PT Course / Field</div><div class="room-use">Push-ups, sit-ups, run — outdoor or indoor track</div></div>
+      <div class="room-card"><div class="room-name">Hallway / Staging Area</div><div class="room-use">Team warm-up and between-event waiting</div></div>
+      <div class="room-card"><div class="room-name">Classroom / Hall</div><div class="room-use">Uniform Inspection (controlled, quiet space)</div></div>
+      <div class="room-card"><div class="room-name">Judge Station</div><div class="room-use">Scoring, tabulation, and protest review</div></div>
+      <div class="room-card"><div class="room-name">Registration Desk</div><div class="room-use">School check-in, credentials, schedules</div></div>
+      <div class="room-card"><div class="room-name">Concession / Grill Area</div><div class="room-use">Outdoor or covered — food and drinks for all attendees</div></div>
+      <div class="room-card"><div class="room-name">Coach / Chaperone Lounge</div><div class="room-use">Separate hospitality space for adults</div></div>
+      <div class="room-card"><div class="room-name">Awards Stage</div><div class="room-use">Closing ceremony, trophy presentation per category</div></div>
+    </div>
+  </div>
+
+  <!-- TEAM TASKS -->
+  <div class="section" id="section-tasks">
+    <p class="section-title">Team Task Assignments</p>
+    <div class="task-legend">
+      <div class="legend-item"><div class="legend-dot l-concrete"></div> Concrete — confirmed, locked in</div>
+      <div class="legend-item"><div class="legend-dot l-speculated"></div> Speculated — in planning, not yet confirmed</div>
+      <p style="font-size:12px; color:var(--text-muted); margin-left:auto;">Click any cell to edit</p>
+    </div>
+    <div class="task-group" id="grp-concrete">
+      <div class="task-group-header tgh-concrete" onclick="toggleGroup('grp-concrete')">
+        <span>Concrete Plan — Confirmed Tasks</span><span class="toggle-arrow">▼</span>
+      </div>
+      <div class="task-group-body">
+        <div class="task-row header-row">
+          <div class="task-cell header">Task</div>
+          <div class="task-cell header">Owner</div>
+          <div class="task-cell header">Due</div>
+          <div class="task-cell header">Status</div>
+          <div class="task-cell header">Notes</div>
+        </div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Secure facilities reservation</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="ASAP"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Get Tarleton admin approval</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="ASAP"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Draft and send school invitations</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="8 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Finalize event rules & regulations doc</span></div><div class="task-cell"><input class="editable" value="C/Serrano"/></div><div class="task-cell"><input class="editable" value="8 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Recruit and confirm judges (3 per event)</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="6 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Finalize all scoring sheets</span></div><div class="task-cell"><input class="editable" value="C/Serrano"/></div><div class="task-cell"><input class="editable" value="6 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Build registration form & track sign-ups</span></div><div class="task-cell"><input class="editable" value="C/Hankins"/></div><div class="task-cell"><input class="editable" value="6 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Source trophies / ribbons per event category</span></div><div class="task-cell"><input class="editable" value="C/Hankins"/></div><div class="task-cell"><input class="editable" value="4 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Coordinate parking & bus logistics</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="4 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Draft day-of volunteer schedule</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="3 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Collect liability waivers from all schools</span></div><div class="task-cell"><input class="editable" value="C/Hankins"/></div><div class="task-cell"><input class="editable" value="1 wk out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">After-action review</span></div><div class="task-cell"><input class="editable" value="All"/></div><div class="task-cell"><input class="editable" value="Day after"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+      </div>
+    </div>
+    <div class="task-group" id="grp-speculated">
+      <div class="task-group-header tgh-speculated" onclick="toggleGroup('grp-speculated')">
+        <span>Speculated Plan — In Planning / Not Yet Confirmed</span><span class="toggle-arrow">▼</span>
+      </div>
+      <div class="task-group-body">
+        <div class="task-row header-row">
+          <div class="task-cell header">Task</div>
+          <div class="task-cell header">Owner</div>
+          <div class="task-cell header">Due</div>
+          <div class="task-cell header">Status</div>
+          <div class="task-cell header">Notes</div>
+        </div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Set PT event format & course layout</span></div><div class="task-cell"><input class="editable" value="C/Serrano"/></div><div class="task-cell"><input class="editable" value="6 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Source timing equipment for PT run</span></div><div class="task-cell"><input class="editable" value="C/Serrano"/></div><div class="task-cell"><input class="editable" value="4 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Concession menu & supply list</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="4 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Source grill, propane, coolers, serving supplies</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="3 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Coordinate grill team volunteers</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="3 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Set concession pricing & cash handling plan</span></div><div class="task-cell"><input class="editable" value="C/Kowalski"/></div><div class="task-cell"><input class="editable" value="2 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Launch fundraising / sponsorship outreach</span></div><div class="task-cell"><input class="editable" value="All"/></div><div class="task-cell"><input class="editable" value="8 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Arrange photography / videography</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="3 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Arrange first aid / medical standby</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="3 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Design and print programs / event signage</span></div><div class="task-cell"><input class="editable" value="C/Hankins"/></div><div class="task-cell"><input class="editable" value="2 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Draft protest / score challenge procedure</span></div><div class="task-cell"><input class="editable" value="C/Serrano"/></div><div class="task-cell"><input class="editable" value="4 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+        <div class="task-row"><div class="task-cell"><span class="task-name">Build weather contingency plan</span></div><div class="task-cell"><input class="editable" value="C/Martinez"/></div><div class="task-cell"><input class="editable" value="2 wks out"/></div><div class="task-cell"><select class="status-sel st-todo" onchange="updateStatus(this)"><option value="todo">To do</option><option value="progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></div><div class="task-cell"><input class="editable" placeholder="Add note..."/></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUDGET -->
+  <div class="section" id="section-budget">
+    <p class="section-title">Budget Tracker</p>
+    <div class="card">
+      <div class="budget-category">Income</div>
+      <div class="budget-row"><span>Registration fees (est. 10 schools × $50)</span><span class="budget-amount income">+$500</span></div>
+      <div class="budget-row"><span>Concession / grill sales</span><span class="budget-amount income">+$TBD</span></div>
+      <div class="budget-row"><span>Fundraising & sponsorships</span><span class="budget-amount income">+$TBD</span></div>
+      <div class="budget-row"><span>Unit / department support</span><span class="budget-amount income">+$TBD</span></div>
+      <div class="budget-category">Expenses</div>
+      <div class="budget-row"><span>Trophies & ribbons (8 event categories)</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Printing (scoresheets, programs, signage)</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Grill supplies (food, ice, drinks)</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Propane / charcoal / grill rental</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Serving supplies (plates, napkins, utensils)</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>PT timing equipment</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Facilities / cleaning fee</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-row"><span>Miscellaneous / contingency (10%)</span><span class="budget-amount expense">−$TBD</span></div>
+      <div class="budget-total"><span>Estimated net</span><span>Fill in above to calculate</span></div>
+    </div>
+  </div>
+
+  <!-- REGISTRATION -->
+  <div class="section" id="section-registration">
+    <p class="section-title">Registration Info for Schools</p>
+    <div class="card"><div class="card-label">How to register your JROTC unit</div></div>
+    <div class="reg-step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Submit intent to compete</div><div class="step-detail">Email the event coordinator with your school name, JROTC branch, instructor contact, and events you plan to enter. Deadline: [TBD — 4 weeks before event].</div></div></div>
+    <div class="reg-step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Submit team rosters per event</div><div class="step-detail">One roster per event category. Include full names, grade, and role. Max sizes: Regulation/Exhibition 8–16, Color Guard 4, PT all competing cadets.</div></div></div>
+    <div class="reg-step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Pay registration fee</div><div class="step-detail">$[TBD] per school. Covers participation, programs, and awards access.</div></div></div>
+    <div class="reg-step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Submit liability waivers</div><div class="step-detail">All participating cadets must have a signed waiver. Due 1 week before event.</div></div></div>
+    <div class="reg-step"><div class="step-num">5</div><div class="step-body"><div class="step-title">Arrive and check in day-of</div><div class="step-detail">Registration desk open 0730–0830. Bring confirmation. Draw order announced at 0830 briefing.</div></div></div>
+    <div class="card"><div class="card-label">Contact</div><div class="card-value">C/Martinez — Drill Meet Director</div><div class="card-desc">Email: [TBD] · Phone: [TBD]</div></div>
+  </div>
+
+  <!-- FUNDRAISING -->
+  <div class="section" id="section-fundraising">
+    <p class="section-title">Fundraising</p>
+    <div class="fund-goal">
+      <div class="fund-total">$0 / $TBD</div>
+      <div class="fund-label">Raised toward event goal</div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Fundraising ideas</div>
+      <ul class="rule-list" style="margin-top:0.5rem;">
+        <li>Registration fees from participating schools (primary revenue)</li>
+        <li>Concession / grill sales on competition day</li>
+        <li>Local business sponsorships — especially veteran-owned businesses in Stephenville</li>
+        <li>Program book ad space sold to local businesses</li>
+        <li>Bake sale or car wash on campus in the weeks prior</li>
+        <li>GoFundMe or ROTC/Corps fundraising page</li>
+        <li>Request support from Tarleton student government or department</li>
+        <li>JROTC alumni network outreach</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-label">Sponsorship tiers</div>
+      <div class="card-desc">
+        <strong>Gold ($200+)</strong> — Logo on programs and banners, named in opening ceremony<br><br>
+        <strong>Silver ($100)</strong> — Logo in program, mention at awards<br><br>
+        <strong>Bronze ($50)</strong> — Name listed in program as supporter
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTACT -->
+  <div class="section" id="section-contact">
+    <p class="section-title">Contact Directory</p>
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="card-label">For schools & professors with questions</div>
+      <div class="card-desc">Reach out to the appropriate point of contact below based on your inquiry. General questions go to the Drill Meet Director.</div>
+    </div>
+    <div class="contact-grid">
+      <div class="contact-card">
+        <div class="contact-role">Commandant, Drill Competition</div>
+        <div class="contact-name">C/Dimmit</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Oversight & final authority</div>
+      </div>
+      <div class="contact-card">
+        <div class="contact-role">Wainwright Commander</div>
+        <div class="contact-name">C/Kurt</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Oversight & unit chain</div>
+      </div>
+      <div class="contact-card">
+        <div class="contact-role">Drill Meet Director</div>
+        <div class="contact-name">C/Martinez</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Primary point of contact — general inquiries</div>
+      </div>
+      <div class="contact-card">
+        <div class="contact-role">Drill Coordinator · 2nd in command</div>
+        <div class="contact-name">C/Serrano</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Event rules, scoring, judge coordination</div>
+      </div>
+      <div class="contact-card">
+        <div class="contact-role">Personnel Coordinator</div>
+        <div class="contact-name">C/Hankins</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Registration, rosters, waivers</div>
+      </div>
+      <div class="contact-card">
+        <div class="contact-role">Area Coordinator</div>
+        <div class="contact-name">C/Kowalski</div>
+        <div class="contact-info">Email: <a href="#">[TBD]</a><br>Phone: [TBD]</div>
+        <div class="contact-note">Venue, parking, logistics, concessions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI TOOLS -->
+  <div class="section" id="section-ai">
+    <p class="section-title">AI Planning Tools</p>
+    <p style="font-size:14px; color:var(--text-muted); margin-bottom:1rem;">Generate draft content you can customize — invitation letters, judge briefings, ceremony scripts, and more. Requires internet connection.</p>
+    <div class="ai-panel">
+      <div class="ai-header"><div class="ai-dot"></div><div class="ai-title">Generate school invitation letter</div></div>
+      <div class="ai-body">
+        <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:4px;">JROTC branch</label>
+        <select class="select-style" id="branch-select"><option>Army JROTC</option><option>Marine Corps JROTC</option><option>Navy JROTC</option><option>Air Force JROTC</option></select>
+        <button class="ai-btn" onclick="generateInvite()">Generate invitation letter</button>
+        <div class="ai-output" id="invite-output"></div>
+      </div>
+    </div>
+    <div class="ai-panel">
+      <div class="ai-header"><div class="ai-dot"></div><div class="ai-title">Generate judge briefing script</div></div>
+      <div class="ai-body">
+        <label style="font-size:13px; color:var(--text-muted); display:block; margin-bottom:4px;">Select event</label>
+        <select class="select-style" id="event-select"><option>PT</option><option>Unarmed Regulation Drill</option><option>Armed Regulation Drill</option><option>Unarmed Exhibition Drill</option><option>Armed Exhibition Drill</option><option>Color Guard (Male)</option><option>Color Guard (Female)</option><option>Inspection</option></select>
+        <button class="ai-btn" onclick="generateBriefing()">Generate judge briefing</button>
+        <div class="ai-output" id="briefing-output"></div>
+      </div>
+    </div>
+    <div class="ai-panel">
+      <div class="ai-header"><div class="ai-dot"></div><div class="ai-title">Generate opening ceremony script</div></div>
+      <div class="ai-body">
+        <p style="font-size:14px; color:var(--text-muted); margin-bottom:8px;">Professional MC script for the opening of the competition.</p>
+        <button class="ai-btn" onclick="generateCeremony()">Generate ceremony script</button>
+        <div class="ai-output" id="ceremony-output"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('section-' + id).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.getAttribute('onclick') && b.getAttribute('onclick').includes("'" + id + "'")) b.classList.add('active');
+  });
+}
+function toggleGroup(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+function updateStatus(sel) {
+  sel.className = 'status-sel st-' + sel.value;
+}
+async function callClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] })
+  });
+  const data = await res.json();
+  return data.content.map(b => b.text || '').join('');
+}
+async function generateInvite() {
+  const branch = document.getElementById('branch-select').value;
+  const out = document.getElementById('invite-output');
+  out.style.display = 'block';
+  out.innerHTML = '<span class="ai-loading">Generating letter...</span>';
+  try {
+    const text = await callClaude(`Write a professional, friendly invitation letter from Tarleton State University ROTC (Texan Corps of Cadets) to a ${branch} unit inviting them to a JROTC Drill Invitational on a Saturday in Oct-Nov 2025 at Tarleton State University in Stephenville, TX. Events: PT, unarmed and armed regulation drill, unarmed and armed exhibition drill, male and female color guard, and uniform inspection. Include placeholder for registration fee, deadline, and contact email. Under 250 words. Formal but welcoming.`);
+    out.textContent = text;
+  } catch(e) { out.textContent = 'Error — check internet connection and try again.'; }
+}
+async function generateBriefing() {
+  const event = document.getElementById('event-select').value;
+  const out = document.getElementById('briefing-output');
+  out.style.display = 'block';
+  out.innerHTML = '<span class="ai-loading">Generating briefing...</span>';
+  try {
+    const text = await callClaude(`Write a concise judge briefing script for the ${event} event at a high school JROTC drill competition. Include: what they score, how to use the scoresheet, deductions to note, how to handle ties, and how to submit scores. Under 250 words. Professional, direct — read aloud before the event.`);
+    out.textContent = text;
+  } catch(e) { out.textContent = 'Error — check internet connection and try again.'; }
+}
+async function generateCeremony() {
+  const out = document.getElementById('ceremony-output');
+  out.style.display = 'block';
+  out.innerHTML = '<span class="ai-loading">Generating script...</span>';
+  try {
+    const text = await callClaude(`Write an opening ceremony MC script for a JROTC Drill Invitational hosted by Tarleton State University ROTC (Texan Corps of Cadets) in Stephenville, TX. Events: PT, armed/unarmed regulation and exhibition drill, male/female color guard, and inspection. Include: welcome, acknowledgment of schools and instructors, event overview, rules reminder, and a motivating send-off. Under 300 words. Professional, energetic military tone.`);
+    out.textContent = text;
+  } catch(e) { out.textContent = 'Error — check internet connection and try again.'; }
+}
+</script>
+</body>
+</html>
