@@ -3,7 +3,6 @@ import * as engine from "../engine.js";
 import * as store from "../store.js";
 import * as platform from "../platform.js";
 import * as art from "../art.js";
-import { createAudio } from "../audio.js";
 import { SPECIES } from "../data/species.js";
 import { CLASSES } from "../data/classes.js";
 import { ABILITIES } from "../data/abilities.js";
@@ -16,9 +15,9 @@ import { GLYPHS } from "./glyphs.js";
 export { engine, store, platform, art, SPECIES, CLASSES, ABILITIES, ENEMIES, ITEMS, NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS, SHOP };
 
 export const DEFAULTS = {
-  liveDm: null, narrate: false, music: 0.5, sfx: 0.8, haptics: true,
+  liveDm: null, narrate: false, volume: 0.8, music: true, sfx: true, haptics: true,
   fastDice: false, handRoll: true, shake: false, instantText: false,
-  textSize: 1, calm: null, endings: {}, lastGame: null, hints: {},
+  textSize: 1, calm: null, fightWords: false, endings: {}, lastGame: null,
 };
 
 export const app = {
@@ -59,20 +58,20 @@ export function draw(fn, ...args) {
 }
 
 // ------------------------------------------------------------ sound, voice and touch
-export const audio = safeAudio();
-function safeAudio() {
-  let real = null;
-  try { real = createAudio(); } catch (error) { console.warn("audio", error); }
-  const call = (name, ...args) => { try { return real && real[name] ? real[name](...args) : undefined; } catch (_) { return undefined; } };
-  return {
-    unlock: () => call("unlock"),
-    setVolume: (v) => call("setVolume", v),
-    setMusic: (v) => call("setMusic", v),
-    setSfx: (v) => call("setSfx", v),
-    mood: (id) => call("mood", id),
-    play: (name) => call("play", name),
-  };
-}
+// Sound arrives after the page does, and the game plays the same if it never comes.
+let sound = null;
+const wanted = {};
+const sing = (name, ...args) => { try { if (sound) sound[name](...args); } catch (_) { /* silence is fine */ } };
+const keep = (name) => (value) => { wanted[name] = value; sing(name, value); };
+export const audio = {
+  unlock() { wanted.unlock = true; sing("unlock"); },
+  setVolume: keep("setVolume"), setMusic: keep("setMusic"), setSfx: keep("setSfx"), mood: keep("mood"),
+  play: (name) => sing("play", name),
+  async load() {
+    try { sound = (await import("../audio.js")).createAudio(); } catch (_) { return; }
+    for (const [name, value] of Object.entries(wanted)) sing(name, value);
+  },
+};
 export const sfx = (name) => audio.play(name);
 export function buzz(pattern) {
   if (!app.settings.haptics) return;
@@ -96,6 +95,7 @@ export function applySettings() {
   const root = document.documentElement;
   root.style.setProperty("--fs", String(app.settings.textSize || 1));
   root.classList.toggle("calm", !!isCalm());
+  audio.setVolume(app.settings.volume);
   audio.setMusic(app.settings.music);
   audio.setSfx(app.settings.sfx);
 }

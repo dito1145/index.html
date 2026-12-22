@@ -1,7 +1,7 @@
 // Turn-based fights. Abilities, items and enemy moves are all data: this file only interprets them.
 import { arr, clamp, isObj, num } from "./util.js";
 import { db, BAL, COND, STATS, STAT_NAMES, scaled, profAt } from "./data.js";
-import { roll, average } from "../dice.js";
+import { roll, parse, average } from "../dice.js";
 import {
   run, emit, fail, info, d20, net, chanceOf, addCond, dropCond, tickConds, hurtHero, soak, healHero, gainXp, addThreat, checkOdds, rollCheck,
 } from "./core.js";
@@ -49,36 +49,42 @@ function openingRound(ctx, opening) {
   c.first = quick.length ? "enemy" : "hero";
   if (quick.length) {
     info(ctx, quick.length === c.enemies.length ? "They move first." : `${quick.map((e) => e.name).join(" and ")} moves first.`, { initiative: "enemy" });
+    // First blood never ends the fight before the hero has had a turn.
+    ctx.mercy = 1;
     enemyPhase(ctx, quick);
+    ctx.mercy = 0;
     if (!s.combat) return;
   } else info(ctx, "You move first.", { initiative: "hero" });
   if (!beginHeroTurn(ctx, true) && s.combat) endHeroTurn(ctx);
 }
 
+// How far a foe is stretched or shrunk to meet the hero: hp follows what heroes deal, damage follows what they can take.
 export function scaleFor(def, heroLevel) {
-  const gap = heroLevel - num(def.level, 1);
-  const power = gap >= 0 ? 1 + BAL.up * gap : Math.max(BAL.downFloor, 1 + BAL.down * gap);
-  return { power, edge: Math.trunc(gap / 2) };
+  const from = clamp(Math.round(num(def.level, 1)), 1, 10) - 1;
+  const to = clamp(Math.round(heroLevel), 1, 10) - 1;
+  const gap = to - from;
+  const steps = (n) => (gap >= 0 ? Math.floor(gap / n) : -Math.ceil(-gap / n));
+  return { life: BAL.heroDmg[to] / BAL.heroDmg[from], power: BAL.heroHp[to] / BAL.heroHp[from], edge: steps(2), hide: steps(4) };
 }
 
 function spawn(ctx, id, crowd) {
   const s = ctx.s;
   const c = s.combat;
   const def = db.enemies.get(id);
-  const { power, edge } = scaleFor(def, s.hero.level);
+  const { life, power, edge, hide } = scaleFor(def, s.hero.level);
   const n = clamp(crowd, 1, BAL.crowdHp.length - 1);
   const [hpShare, dmgShare] = def.boss ? [BAL.bossHp, BAL.bossDmg] : [BAL.crowdHp[n], BAL.crowdDmg[n]];
-  const hp = Math.max(1, Math.round(num(def.hp, 10) * power * hpShare));
+  const hp = Math.max(1, Math.round(num(def.hp, 10) * life * hpShare));
   const same = c.enemies.filter((e) => e.id === id);
   if (same.length === 1 && same[0].name === def.name) same[0].name = def.name + " 1";
   const e = {
     key: id + "_" + ++c.made,
     id,
     name: same.length ? `${def.name} ${same.length + 1}` : def.name || id,
-    level: Math.max(num(def.level, 1), Math.min(s.hero.level, 10)),
+    level: clamp(num(def.level, 1) + 2 * edge, 1, 12),
     hp, maxHp: hp,
-    ac: num(def.ac, 12) + Math.trunc(edge / 2),
-    atk: num(def.atk, 4) + edge,
+    ac: num(def.ac, 12) + hide,
+    atk: num(def.atk, 4) + edge + BAL.aim,
     dc: num(def.dc, 12) + edge,
     power: Math.round(power * dmgShare * 100) / 100,
     boss: !!def.boss,
@@ -357,21 +363,20 @@ function perform(ctx, e, m) {
     }
     return;
   }
-  const weak = cond(e, "weakened") ? 0.5 : 1;
   let landed = false;
   if (m.type === "save") {
     const saved = heroSave(ctx, m.save, e.dc);
     if (m.dice && (!saved || m.half)) {
-      const r = roll(m.dice, ctx.rng);
-      hurtHero(ctx, r.total * e.power * weak * (saved ? 0.5 : 1), m.dmgType, { dice: r.dice });
+      const b = blow(ctx, e, m.dice, false);
+      hurtHero(ctx, saved ? b.amount / 2 : b.amount, m.dmgType, { dice: b.dice });
     } else if (saved) emit(ctx, "miss", { who: "hero", by: e.key, saved: true });
     landed = !saved;
   } else {
     for (let i = 0; i < Math.max(1, num(m.hits, 1)); i++) {
       if (enemyStrikes(ctx, e, m)) {
         landed = true;
-        const r = roll(m.dice || "1d4", ctx.rng, e.rolledCrit ? 2 : 1);
-        hurtHero(ctx, r.total * e.power * weak, m.dmgType, { dice: r.dice, crit: e.rolledCrit });
+        const b = blow(ctx, e, m.dice || "1d4", e.rolledCrit);
+        hurtHero(ctx, b.amount, m.dmgType, { dice: b.dice, crit: !!e.rolledCrit });
         const thorns = passivesOf(h).thorns;
         if (thorns > 0 && e.hp > 0) hurtEnemy(ctx, e, thorns, "pierce", { source: "thorns" });
       } else emit(ctx, "miss", { who: "hero", by: e.key });
@@ -385,6 +390,14 @@ function perform(ctx, e, m) {
     if (a.to === "self") addCond(ctx, e, a.cond, a.turns, a.value);
     else if (landed && h.hp > 0) addCond(ctx, h, a.cond, a.turns, a.value);
   }
+}
+
+// Foes hit for something between the roll and the average, scaled to the hero: the intent on screen stays honest.
+function blow(ctx, e, dice, crit) {
+  const r = roll(dice, ctx.rng, crit ? 2 : 1);
+  const p = parse(dice);
+  const usual = crit ? p.avg * 2 - p.bonus : p.avg;
+  return { dice: r.dice, amount: ((r.total + usual) / 2) * e.power * (cond(e, "weakened") ? 0.5 : 1) };
 }
 
 const mostHurt = (c) => living(c).reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
@@ -509,7 +522,7 @@ const enemyAc = (e) => e.ac - (cond(e, "slowed") ? 2 : 0);
 
 function attackMod(hero, a, p, w) {
   const stat = a.roll && STATS.includes(a.roll.stat) ? a.roll.stat : w.stat;
-  return modOf(hero.stats[stat]) + profAt(hero.level) + p.attack + (a.kind === "attack" ? w.bonus : 0);
+  return modOf(hero.stats[stat]) + profAt(hero.level) + p.attack + (a.kind === "attack" ? w.bonus + p.arm.attack : 0);
 }
 
 // The interpreter. Everything an ability can do happens here, whoever or whatever triggered it.
@@ -539,7 +552,7 @@ export function cast(ctx, a, key) {
       const r = d20(ctx, adv, p.lucky);
       const mod = attackMod(h, act, p, d.weapon) + (cond(h, "blessed") ? ctx.rng.int(4) : 0);
       const target = enemyAc(e);
-      crit = r.kept >= p.critRange && (r.kept === 20 || r.kept + mod >= target);
+      crit = r.kept >= (act.kind === "attack" ? Math.min(p.critRange, p.arm.critRange) : p.critRange) && (r.kept === 20 || r.kept + mod >= target);
       landed = crit || (r.kept !== 1 && r.kept + mod >= target);
       emit(ctx, "roll", {
         who: "hero", label: act.name, at: e.key, dice: r.dice, kept: r.kept, mod, total: r.kept + mod, target, vs: "AC", ok: landed, crit, fumble: r.kept === 1, adv,
@@ -562,13 +575,14 @@ export function cast(ctx, a, key) {
       };
       const k = act.damage.stat === true ? (roller && STATS.includes(roller.stat) ? roller.stat : d.weapon.stat) : STATS.includes(act.damage.stat) ? act.damage.stat : null;
       if (k) total += modOf(h.stats[k]);
-      if (act.kind === "attack") total += d.weapon.bonus;
+      if (act.kind === "attack") total += d.weapon.bonus + p.arm.damage;
       for (const x of p.damageDice) more(x);
       // Sneak attack: the first hit of an action made with advantage.
-      const sneaky = p.sneak.length > 0 && !sneaked && adv > 0;
+      const tricks = act.kind === "attack" ? [...p.sneak, ...p.arm.sneak] : p.sneak;
+      const sneaky = tricks.length > 0 && !sneaked && adv > 0;
       if (sneaky) {
         sneaked = true;
-        p.sneak.forEach(more);
+        tricks.forEach(more);
       }
       total = Math.max(1, total);
       if (saved) total /= 2;

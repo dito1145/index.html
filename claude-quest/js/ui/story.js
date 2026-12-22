@@ -8,7 +8,7 @@ import { rollDice } from "./roll.js";
 import { APPROACH } from "./info.js";
 import { openDrawer, openMarket } from "./drawer.js";
 import { openSettings, offerLive } from "./settings.js";
-import { playText, cancelled, reason, goneForGood } from "./dmlink.js";
+import { playText, cancelled, reason, closingWords, remember } from "./dmlink.js";
 import { levelUps } from "./level.js";
 import { SCENES } from "../story/index.js";
 
@@ -16,12 +16,13 @@ const DRAFT = "cq.draft";
 const keepDraft = (text) => { try { if (text) sessionStorage.setItem(DRAFT, text); else sessionStorage.removeItem(DRAFT); } catch (_) { app.draft = text; } };
 const oldDraft = () => { try { return sessionStorage.getItem(DRAFT) || ""; } catch (_) { return app.draft || ""; } };
 
-export function storyScreen({ events = [], restored = false } = {}) {
+export function storyScreen({ events = [], restored = false, won = null } = {}) {
   let s = app.state;
   let view = engine.sceneView(s);
   let revealing = null;
   let boost = {};
   let live = null; // AbortController while the live DM is working
+  let quiet = null; // and while it tells the end of a fight
 
   const hud = createHud({ onSheet: () => openDrawer("self", refresh), onMenu: () => openSettings() });
   const stage = h("div", { class: "stage" });
@@ -192,7 +193,6 @@ export function storyScreen({ events = [], restored = false } = {}) {
     }
     composer.enable(true);
     if (view.id === "hub.market") list.append(big("scale", "Browse the stalls", () => openMarket(refresh), "open-market", "Buy, and sell what you do not need"));
-    if (/\binn\b/.test(view.id) && !offersRest()) list.append(big("bed", "Sleep until morning", () => step(() => engine.rest(app.state, "long"), { said: "Sleep until morning." }), "long-rest", "A long rest. Everything recovers, and the eclipse draws nearer"));
     const own = (s.aiChoices || []).filter((c) => c && c.label);
     if (own.length) {
       list.append(h("p", { class: "choices-h" }, ico("spark"), h("span", { text: "From what you just did" })));
@@ -206,8 +206,6 @@ export function storyScreen({ events = [], restored = false } = {}) {
     if (targets.length && !listed.includes("_leave")) list.append(h("button", { type: "button", class: "btn btn-quiet btn-wide travel", id: "travel", onclick: () => openTravel(targets) }, ico("path"), "Travel somewhere else"));
     [...list.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 8)));
   }
-
-  function offersRest() { return view.choices.some((c) => /sleep|rest|bed|room|night/i.test(c.label)); }
 
   function big(glyph, text, onTap, id, note) {
     return h("button", { type: "button", class: "choice choice-big", id, onclick: onTap }, ico(glyph, "choice-ico"),
@@ -275,6 +273,7 @@ export function storyScreen({ events = [], restored = false } = {}) {
   async function step(run, { said, card } = {}) {
     if (app.busy) return;
     app.busy = true;
+    if (quiet) quiet.abort();
     hush();
     sfx("tap");
     buzz(8);
@@ -310,10 +309,13 @@ export function storyScreen({ events = [], restored = false } = {}) {
   }
   function cues(evs) {
     if (evs.some((e) => e.t === "shard")) { sfx("shard"); buzz([20, 50, 20]); }
-    else if (evs.some((e) => e.t === "levelup")) sfx("xp");
+    else if (evs.some((e) => e.t === "levelup")) sfx("success");
     else if (evs.some((e) => e.t === "gold" && e.delta > 0)) sfx("coin");
     else if (evs.some((e) => e.t === "item" && e.qty > 0)) sfx("item");
     if (evs.some((e) => e.t === "scene")) sfx("page");
+    // The brand answers a pulled string, and the moon answers a big step toward the eclipse.
+    if (evs.some((e) => e.t === "strings" && e.delta > 0)) sfx("brand");
+    else if (evs.some((e) => e.t === "threat" && Math.floor(s.threat / 20) < Math.floor(app.state.threat / 20))) sfx("threat");
   }
 
   /** The drawer changed something: repaint numbers and choices without touching the page. */
@@ -326,11 +328,12 @@ export function storyScreen({ events = [], restored = false } = {}) {
   }
 
   // ------------------------------------------------------------ typed actions
-  async function freeText(text, choice) {
+  async function freeText(text, choice, written) {
     if (app.busy) return;
     const words = text.trim();
     if (!words) return;
     app.busy = true;
+    if (quiet) quiet.abort();
     hush();
     keepDraft(words);
     list.classList.add("locked");
@@ -347,11 +350,11 @@ export function storyScreen({ events = [], restored = false } = {}) {
       for (const e of rolls) await rollDice(e, { caption: words });
     };
     try {
-      await offerLive();
+      if (!written) await offerLive();
       let dice = null;
       live = new AbortController();
       const result = await playText({
-        text: words, choice, signal: live.signal,
+        text: words, choice, written, signal: live.signal,
         onLive: () => { waiting = thinking(words); },
         onPhase: (label) => waiting.phase(label),
         onText: (soFar) => waiting.text(soFar),
@@ -377,7 +380,7 @@ export function storyScreen({ events = [], restored = false } = {}) {
       if (cancelled(error)) toast("Stopped. Your words are still here.");
       else {
         console.warn(error);
-        trouble(words, reason(error), goneForGood(error));
+        trouble(words, reason(error), choice);
       }
     } finally {
       live = null;
@@ -388,18 +391,13 @@ export function storyScreen({ events = [], restored = false } = {}) {
   }
 
   /** The live DM failed: keep the words, offer the written story instead. */
-  function trouble(words, message, gone) {
+  function trouble(words, message, choice) {
     const old = page.querySelector(".trouble");
     if (old) old.remove();
     const box = h("div", { class: "trouble", role: "alert" }, h("p", { text: message }),
       h("div", { class: "row" },
-        gone ? null : h("button", { type: "button", class: "btn", text: "Try again", onclick: () => { box.remove(); freeText(words); } }),
-        h("button", { type: "button", class: "btn btn-main", text: "Use the written story", onclick: async () => {
-          box.remove();
-          const was = app.settings.liveDm;
-          app.settings.liveDm = false;
-          try { await freeText(words); } finally { app.settings.liveDm = was; }
-        } })));
+        h("button", { type: "button", class: "btn", text: "Try again", onclick: () => { box.remove(); freeText(words, choice); } }),
+        h("button", { type: "button", class: "btn btn-main", text: "Use the written story", onclick: () => { box.remove(); freeText(words, choice, true); } })));
     page.append(box);
     toBeat(box);
   }
@@ -470,7 +468,28 @@ export function storyScreen({ events = [], restored = false } = {}) {
     };
   }
 
+  /** After a win, if the player asked for it: a paragraph that arrives while they read, and never holds them up. */
+  function afterTheFight() {
+    if (!won) return;
+    const stop = new AbortController();
+    const out = h("div", { class: "beat live", hidden: true }, h("div", { class: "stream" }, h("p")));
+    const write = (text) => { out.hidden = false; out.firstChild.firstChild.textContent = text; };
+    const telling = closingWords({ events: won.events, before: won.before, onText: write, signal: stop.signal });
+    if (!telling) return;
+    quiet = stop;
+    app.leave = () => stop.abort();
+    page.append(out);
+    telling.then((text) => {
+      if (stop.signal.aborted) return;
+      if (!text) return out.remove();
+      write(text);
+      commit(remember(app.state, text));
+      s = app.state;
+    }).finally(() => { quiet = null; });
+  }
+
   openPage(events);
+  afterTheFight();
   return node;
 }
 

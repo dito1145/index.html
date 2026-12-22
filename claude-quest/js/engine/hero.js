@@ -17,6 +17,8 @@ const NO_PASSIVES = () => ({
   ac: 0, attack: 0, damage: 0, damageDice: [], critRange: 20, hpPerLevel: 0, extraAttack: 0, sneak: [], saves: 0,
   initiative: 0, skillAdv: [], resist: [], immune: [], regen: 0, relentless: false, lifesteal: 0, thorns: 0,
   healBonus: 0, firstTurn: null, lucky: false,
+  // What the weapon in hand adds, which only helps attacks made with it.
+  arm: { attack: 0, damage: 0, critRange: 20, sneak: [] },
 });
 
 // Sums every passive the hero carries: traits, class abilities and worn gear.
@@ -29,20 +31,21 @@ export function passivesOf(hero) {
   const worn = new Set(SLOT_NAMES.map((s) => hero.gear && hero.gear[s]).filter(Boolean));
   for (const id of worn) {
     const item = db.items.get(id);
-    if (item && isObj(item.passive)) merge(p, item.passive, item, hero.level);
+    if (!item || !isObj(item.passive)) continue;
+    if (id !== (hero.gear && hero.gear.weapon)) { merge(p, item.passive, item, hero.level); continue; }
+    const { attack, damage, critRange, sneak, ...rest } = item.passive;
+    merge(p, rest, item, hero.level);
+    merge(p.arm, { attack, damage, critRange, sneak }, item, hero.level);
   }
   return p;
 }
 
 function merge(p, x, source, level) {
-  for (const k of ["ac", "attack", "hpPerLevel", "saves", "initiative", "regen", "thorns", "healBonus", "lifesteal"]) p[k] += num(x[k]);
+  for (const k of ["ac", "attack", "damage", "hpPerLevel", "saves", "initiative", "regen", "thorns", "healBonus", "lifesteal"]) if (num(x[k])) p[k] += x[k];
   if (typeof x.damage === "string") p.damageDice.push(x.damage);
-  else p.damage += num(x.damage);
-  if (typeof x.thorns === "string") p.thorns += Math.round(average(x.thorns));
-  if (typeof x.regen === "string") p.regen += Math.round(average(x.regen));
   const crit = num(x.critRange);
   if (crit) p.critRange = clamp(Math.min(p.critRange, crit > 9 ? crit : 20 - crit), 15, 20);
-  p.extraAttack += x.extraAttack === true ? 1 : num(x.extraAttack);
+  if (x.extraAttack) p.extraAttack += num(x.extraAttack, 1);
   if (x.sneak) {
     const dice = scaled(source, x.sneak, level);
     if (parse(dice).ok) p.sneak.push(dice);
@@ -113,7 +116,7 @@ export function derived(hero) {
   for (const [id, stat] of Object.entries(SKILL_STAT)) skills[id] = mods[stat] + (arr(hero.skills).includes(id) ? prof : 0);
   return {
     ac: armorClass(hero, passives),
-    attack: mods[weapon.stat] + prof + passives.attack + weapon.bonus,
+    attack: mods[weapon.stat] + prof + passives.attack + passives.arm.attack + weapon.bonus,
     saveDc: 8 + prof + mods[main],
     prof, mods, passives, weapon, saves, skills,
     initiative: mods.dex + passives.initiative,

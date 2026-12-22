@@ -539,6 +539,11 @@ describe("the local matcher", () => {
     assert.ok(matchIntent(tangled, bareDigest()).confidence < 0.8);
     assert.ok(matchIntent("I refuse to attack anyone", bareDigest()).confidence < 0.8);
   });
+  test("resting for a while is not a tangled sentence", () => {
+    assert.deepEqual(matchIntent("rest for a while", bareDigest()).ruling.rest, "short");
+    for (const t of ["rest for a while", "sleep until morning"]) assert.ok(matchIntent(t, bareDigest()).confidence >= 0.8, t);
+    assert.ok(matchIntent("wait until she looks away", bareDigest()).confidence < 0.8);
+  });
   test("in a fight it picks real actions", () => {
     const d = bareDigest(newState({ combat: COMBAT }));
     assert.deepEqual(matchIntent("hit the wolf", d).action, { type: "ability", id: "strike", target: "ash_wolf_1" });
@@ -585,6 +590,21 @@ describe("offline answers", () => {
       assert.ok(Array.isArray(out.events) && Array.isArray(out.choices));
       assert.equal(out.state.log.at(-1).kind, "dm");
     }
+  });
+  test("lines about furniture are never said about people, and nobody is flirted with", () => {
+    const d = bareDigest();
+    for (const t of ["look at the woman in the corner", "search the old man", "examine the girl", "look at the vast crowd"]) assert.equal(matchIntent(t, d).thing, null, t);
+    assert.equal(matchIntent("examine the old ledger closely", d).thing, "the old ledger");
+    assert.equal(matchIntent("look at the man behind the counter", d).thing, "the counter");
+    for (const t of ["kiss tamsin", "flirt with the bard", "seduce mira"]) {
+      const out = offlineFreeText({ state: newState(), text: t, engine: fakeEngine() });
+      assert.ok(ALL_LINES.LINES.flirt.none.some((l) => out.narrative.startsWith(l)), out.narrative);
+    }
+  });
+  test("leaving means the written way out", () => {
+    const view = { ...VIEW, choices: [...VIEW.choices, { id: "out", label: "Back out to the square" }] };
+    for (const t of ["leave", "go outside", "I head back out", "exit"]) assert.equal(matchIntent(t, bareDigest(newState(), fakeEngine({ view }))).choice, "out", t);
+    assert.notEqual(matchIntent("leave a coin on the counter for the soup", bareDigest(newState(), fakeEngine({ view }))).choice, "out");
   });
   test("small rewards come once per scene", () => {
     const engine = fakeEngine();
@@ -1077,6 +1097,24 @@ describe("with the real engine and story", { skip: ready ? false : "js/story is 
     }
   });
 
+  test("a whole fight can be typed, offline and live", async () => {
+    const narrator = fakeDM({ narrator: "It staggers." });
+    for (const live of [false, true]) {
+      let state = { ...start(), scene: "hub.square", visited: { "hub.square": 1 } };
+      state = engine.improvise(state, { fight: ["grave_rat"] }).state;
+      assert.ok(state.combat);
+      let turns = 0;
+      for (; state.combat && turns < 60; turns++) {
+        const text = ["hit the rat", "defend", "kick the rat"][turns % 3];
+        const out = live ? await playFreeText({ state: freeze(state), text, engine, transport: narrator, plotGraceMs: 1 }) : offlineFreeText({ state: freeze(state), text, engine });
+        assert.notEqual(out.outcome, "blocked", "a spent turn ends by itself");
+        assert.ok(out.narrative);
+        state = out.state;
+      }
+      assert.equal(state.combat, null, `over in ${turns} turns`);
+    }
+  });
+
   test("live: a hostile DM cannot break the rules or the story", async () => {
     const evil = fakeDM({
       arbiter: { skill: "stealth", dc: -5, adv: 9, damage: "9d12", failDamage: "9d12", fight: ["vaelor", "vaelor_ascendant"], ability: "wish", rest: null },
@@ -1131,8 +1169,10 @@ describe("with the real engine and story", { skip: ready ? false : "js/story is 
   });
 });
 
-test("no long dashes in any file of this layer", () => {
+test("house rules in every file of this layer", () => {
   for (const f of ["dm/transport.js", "dm/prompts.js", "dm/swarm.js", "dm/fallback.js", "platform.js", "store.js"]) {
-    assert.ok(!LONG_DASH.test(fs.readFileSync(here(`../js/${f}`), "utf8")), f);
+    const source = fs.readFileSync(here(`../js/${f}`), "utf8");
+    assert.ok(!LONG_DASH.test(source), f);
+    assert.ok(!/\(\?<[=!]/.test(source), `${f}: a lookbehind stops the whole file from loading on iPhones before iOS 16.4`);
   }
 });

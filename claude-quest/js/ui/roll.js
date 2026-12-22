@@ -18,7 +18,7 @@ function pair(roll) {
 }
 
 export function verdict(roll) {
-  if (roll.crit) return { word: "Natural 20", tone: "crit" };
+  if (roll.crit) return { word: roll.kept === 20 ? "Natural 20" : "Critical", tone: "crit" };
   if (roll.fumble) return { word: "Natural 1", tone: "fumble" };
   if (roll.ok === undefined || roll.ok === null) return { word: "", tone: "plain" };
   return roll.ok ? { word: roll.vs === "AC" ? "Hit" : "Success", tone: "ok" } : { word: roll.vs === "AC" ? "Miss" : "Failure", tone: "bad" };
@@ -61,7 +61,8 @@ export function rollDice(roll, { hand = app.settings.handRoll, fast = app.settin
     document.body.append(overlay);
     try { overlay.showModal(); } catch (_) { overlay.setAttribute("open", ""); }
 
-    const die = createDie(canvas, { count: values.length, calm });
+    const two = values.length > 1;
+    const die = createDie(canvas, { count: values.length, calm, size: Math.round(Math.min(stage.clientHeight * 0.37, stage.clientWidth * (two ? 0.215 : 0.34))) });
     let phase = "idle";
     let closed = false;
     let stopShake = null;

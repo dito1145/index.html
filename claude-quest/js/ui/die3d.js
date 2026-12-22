@@ -162,8 +162,9 @@ function drawCracks(ctx, cx, cy, size, amount) {
 /**
  * A stage with one or two dice. Lifecycle: idle (hovering, can be turned with a finger),
  * throwTo(values) -> promise, settled. Call destroy() when the overlay closes.
+ * size is the radius in CSS pixels. A bounce rises 1.75 sizes, so give the canvas about 5.5 sizes of height.
  */
-export function createDie(canvas, { count = 1, calm = false } = {}) {
+export function createDie(canvas, { count = 1, calm = false, size = 90 } = {}) {
   const ctx = canvas.getContext("2d");
   const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
   let w = 0;
@@ -190,8 +191,7 @@ export function createDie(canvas, { count = 1, calm = false } = {}) {
   let glow = 0;
   let dead = false;
 
-  const lane = (die) => (count === 1 ? w / 2 : w / 2 + (die.lane ? 1 : -1) * Math.min(w * 0.235, 96));
-  const size = () => Math.min(hgt * 0.36, count === 1 ? w * 0.36 : w * 0.22);
+  const lane = (die) => (count === 1 ? w / 2 : w / 2 + (die.lane ? 1 : -1) * size * 1.08);
 
   function burst(x, y, tone, amount) {
     const colors = tone === "crit" ? ["#ffd88a", "#ff9d4d", "#fff3d6"] : ["#ff7a3c", "#c2451a", "#f1e6d4"];
@@ -208,7 +208,7 @@ export function createDie(canvas, { count = 1, calm = false } = {}) {
     last = now;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, hgt);
-    const s = size();
+    const s = size;
     const ground = hgt * 0.5 + s * 1.2;
     if (throwing) throwing(now);
     for (const die of [...dice].sort((a, b) => b.out - a.out)) {

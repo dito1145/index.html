@@ -1,7 +1,7 @@
 // Making a hero: two swipe wheels, a live portrait, and nothing hidden behind a second page.
 import { app, engine, SPECIES, CLASSES, speciesOf, classOf, abilityOf, draw, ico, sfx, buzz, go, report, audio, skillOf } from "./core.js";
 import { h, pic, signed } from "./dom.js";
-import { STATS, abilityGlyph, explainAbility, usesText } from "./info.js";
+import { STATS, abilityGlyph, explainAbility, usesText, vital } from "./info.js";
 import { toggle } from "./settings.js";
 import { beginGame } from "./title.js";
 

@@ -346,8 +346,19 @@ describe("scenes", () => {
   test("endings", () => {
     const r = enter(game(), "hub.end");
     assert.equal(r.state.ending, "good");
-    assert.deepEqual(E.sceneView(r.state).choices, []);
-    assert.deepEqual(E.travelTargets(r.state), []);
+    assert.ok(r.events.some((e) => e.t === "ending" && e.id === "good"));
+    // Every ending but death lets the player stay in the Vale.
+    assert.deepEqual(E.sceneView(r.state).choices.map((c) => c.id), ["_leave"]);
+    const home = E.choose(r.state, "_leave").state;
+    assert.equal(home.scene, "hub.square");
+    assert.ok(E.travelTargets(home).length);
+    assert.ok(enter(home, "pit.wall").state.combat);
+    assert.equal(E.improvise(home, {}).outcome, "none");
+    const dead = { ...home, ending: "death" };
+    assert.deepEqual(E.sceneView(dead).choices, []);
+    assert.deepEqual(E.travelTargets(dead), []);
+    assert.equal(E.improvise(dead, {}).outcome, "blocked");
+    assert.equal(errorsOf(E.rest(dead, "long")).length, 1);
   });
   test("travel", () => {
     let s = game();
@@ -561,6 +572,7 @@ describe("fights", () => {
     assert.ok(r.events.some((e) => e.initiative === "enemy"));
     assert.ok(r.events.some((e) => e.t === "roll" && e.who === "enemy"));
     assert.equal(r.state.combat.round, 1);
+    for (let i = 0; i < 60; i++) assert.ok(enter({ ...game("guard", { hero: { hp: 1 } }), rng: i }, "pit.fast").state.hero.hp === 1, "an opening blow never fells the hero");
     r = enter(learn(game("guard"), "wise"), "pit.fast");
     assert.equal(r.state.combat.turn, "hero");
   });
@@ -752,7 +764,7 @@ describe("the live DM's door", () => {
     assert.equal(E.improvise(s, null).outcome, "none");
     assert.equal(E.improvise(s, { spend: { ability: "blast" } }).outcome, "blocked");
     assert.equal(E.improvise(s, { spend: { item: "relic" } }).outcome, "blocked");
-    assert.equal(E.improvise({ ...s, ending: "x" }, {}).outcome, "blocked");
+    assert.equal(E.improvise({ ...s, ending: "death" }, {}).outcome, "blocked");
     const outcomes = new Set();
     for (let i = 0; i < 100; i++) {
       r = E.improvise({ ...s, rng: i }, { stat: "str", dc: 12, onFail: { damage: "50d6" } });

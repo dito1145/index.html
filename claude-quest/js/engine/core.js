@@ -271,7 +271,7 @@ export function hurtHero(ctx, amount, type, { crit = false, dice = [], floor = 0
   else if (n > 0 && (p.resist.includes(type) || cond(h, "warded"))) { n = Math.max(1, Math.floor(n / 2)); why = "resisted"; }
   n = soak(ctx, h, n, (w) => (why = w));
   const before = h.hp;
-  h.hp = Math.max(Math.min(floor, before), before - n);
+  h.hp = Math.max(Math.min(Math.max(floor, ctx.mercy || 0), before), before - n);
   emit(ctx, "damage", { who: "hero", dice, amount: n, type: type || "blunt", crit, ...(why ? { note: why } : {}) });
   return before - h.hp;
 }

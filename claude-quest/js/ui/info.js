@@ -35,7 +35,7 @@ export function abilityGlyph(a) {
   return KIND_GLYPH[a.kind] || "spark";
 }
 
-/** Dice as they stand at a level. */
+/** Dice as they stand at a level. Levels raise the damage, or the healing of an ability that only heals. */
 export function diceAt(ability, level) {
   let dice = (ability.damage && ability.damage.dice) || (ability.heal && ability.heal.dice) || "";
   for (const step of ability.scale || []) if (level >= step.level) dice = step.dice;
@@ -48,6 +48,9 @@ export function usesText(a) {
   return plural(a.uses.n, "use") + " per " + a.uses.per + " rest";
 }
 
+/** The condition (or conditions) an ability plays off, in words. */
+export const comboName = (combo) => [].concat(combo || []).filter((id) => typeof id === "string").map((id) => conditionOf(id).name).join(" or ");
+
 function facts(a, level) {
   const out = [];
   if (a.action === "main") out.push(["Costs", "Main action"]);
@@ -56,9 +59,10 @@ function facts(a, level) {
   if (a.target) out.push(["Target", { enemy: "One enemy", all: "Every enemy", self: "You" }[a.target] || titled(a.target)]);
   const dice = diceAt(a, level);
   if (a.damage) out.push(["Damage", (a.hits > 1 ? a.hits + " x " : "") + dice + (a.damage.stat ? " + your modifier" : "") + " " + (DAMAGE[a.damage.type] || a.damage.type || "")]);
-  if (a.heal) out.push(["Heals", dice + (a.heal.stat ? " + " + (STATS[a.heal.stat] || a.heal.stat) : "")]);
+  if (a.heal) out.push(["Heals", (a.damage ? a.heal.dice : dice) + (a.heal.stat ? " + " + (STATS[a.heal.stat] || a.heal.stat) : "")]);
   if (a.roll && a.roll.type === "attack") out.push(["To hit", (STATS[a.roll.stat] || "Weapon") + " attack against armour"]);
   if (a.roll && a.roll.type === "save") out.push(["They resist with", STATS[a.roll.save] + (a.half ? ", half damage if they do" : "")]);
+  if (comboName(a.combo)) out.push(["Combo", "Does more to a foe who is " + comboName(a.combo).toLowerCase()]);
   if (a.tags && a.tags.length) out.push(["Outside a fight", "Can help with " + a.tags.map(words).join(", ")]);
   return out;
 }
@@ -148,3 +152,4 @@ export function explainApproach(id) {
   if (a) sheet({ title: a.name, className: "sheet-info", body: [h("p", { class: "lede", text: a.text })] });
 }
 export const heroUses = (state) => { try { return engine.heroUses(state) || []; } catch (_) { return []; } };
+export const vital = (name, value) => h("div", { class: "vital" }, h("span", { text: name }), h("b", { text: value }));

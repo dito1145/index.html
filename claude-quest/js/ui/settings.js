@@ -1,5 +1,5 @@
 // Settings, the live DM switch, saves and backups, and the About notice.
-import { app, store, platform, changeSettings, commit, saved, go, resume, ico, sfx, toast, report, isCalm, audio, speciesOf, classOf, draw, narrateAloud, hush } from "./core.js";
+import { app, store, platform, changeSettings, saved, go, resume, ico, sfx, toast, report, isCalm, audio, speciesOf, classOf, draw, narrateAloud, hush } from "./core.js";
 import { h, pic, sheet, ask } from "./dom.js";
 import { connect, setLive, forgetKey, inArtifact, savedKey } from "./dmlink.js";
 import * as storyIndex from "../story/index.js";
@@ -54,12 +54,12 @@ function liveGroup() {
           if (v && !app.transport) toast("The live DM is not available here. The written story still answers.", { glyph: "info" });
           paint();
         }),
-        status(on));
+        status(on), closing(on));
       return;
     }
     box.append(h("p", { class: "note", text: "The whole story plays without this. With an Anthropic API key, Claude answers whatever you type. Your key is used from this browser and billed to your account." }));
     if (on && (app.transport || savedKey())) {
-      box.append(status(true), h("button", { type: "button", class: "btn", text: "Disconnect and forget the key", onclick: async () => { await forgetKey(); toast("Key forgotten."); paint(); } }));
+      box.append(status(true), closing(true), h("button", { type: "button", class: "btn", text: "Disconnect and forget the key", onclick: async () => { await forgetKey(); toast("Key forgotten."); paint(); } }));
       return;
     }
     const key = h("input", { type: "password", id: "api-key", class: "field", autocomplete: "off", spellcheck: "false", autocapitalize: "off", placeholder: "sk-ant-...", "aria-label": "Anthropic API key" });
@@ -79,6 +79,7 @@ function liveGroup() {
       toggle("Remember the key in this browser", "Off means it is gone when you close the page.", false, (v) => { remember = v; }),
       h("p", { class: "warn" }, ico("info"), h("span", { text: "A key kept in a browser can be read by any other page on this same site. Use a key with a low spending limit, and never one that belongs to someone else." })));
   };
+  const closing = (on) => (on ? toggle("Closing words after a fight", "Claude tells the quiet after each win. One more request per fight.", app.settings.fightWords, (v) => changeSettings({ fightWords: v })) : null);
   const status = (on) => h("p", { class: "status " + (on && (app.transport || savedKey()) ? "on" : "") },
     on && (app.transport || savedKey()) ? "Connected. Typed actions go to Claude." : on ? "Not connected yet. It will try when you type something." : "Off. Typed actions are answered by the written story.");
   paint();
@@ -205,13 +206,13 @@ export function openSettings() {
   }
   const box = sheet({
     title: "Settings", className: "sheet-tall settings",
-    onClose: () => { if (app.onSettings) app.onSettings(); },
     body: [
       liveGroup(),
       group("Sound",
-        slider("Music", s.music, (v, done) => { s.music = v; audio.setMusic(v); if (done) changeSettings({ music: v }); }),
-        slider("Effects", s.sfx, (v, done) => { s.sfx = v; audio.setSfx(v); if (done) { changeSettings({ sfx: v }); sfx("coin"); } }),
-        "speechSynthesis" in globalThis ? toggle("Read the story aloud", "Uses this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) narrateAloud("The lantern is lit."); else hush(); }) : null,
+        slider("Volume", s.volume, (v, done) => { s.volume = v; audio.setVolume(v); if (done) { changeSettings({ volume: v }); sfx("coin"); } }),
+        toggle("Music", "", s.music, (v) => changeSettings({ music: v })),
+        toggle("Sound effects", "", s.sfx, (v) => changeSettings({ sfx: v })),
+        "speechSynthesis" in globalThis || inArtifact() ? toggle("Read the story aloud", "Uses this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) narrateAloud("The lantern is lit."); else hush(); }) : null,
         "vibrate" in navigator ? toggle("Vibration", "", s.haptics, (v) => changeSettings({ haptics: v })) : null),
       group("Dice",
         toggle("Roll by hand", "The die waits for a tap or a flick on story checks.", s.handRoll, (v) => changeSettings({ handRoll: v })),

@@ -3,6 +3,7 @@ import { app, engine, store, commit, go, resume, draw, ico, sfx, report, saved, 
 import { h, pic, titled } from "./dom.js";
 import { openSaves, openSettings } from "./settings.js";
 import { openGallery } from "./endings.js";
+import { SCENES } from "../story/index.js";
 
 export const newId = () => "g" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
 export function newSeed() {
@@ -51,8 +52,10 @@ export function titleScreen() {
   // Offer the newest unfinished game first, once storage has answered.
   Promise.resolve().then(() => store.listSaves()).then(async (saves) => {
     if (!saves || !saves.length) return;
-    const last = saves.find((s) => s.id === app.settings.lastGame) || saves[0];
-    const detail = [last.level ? "Level " + last.level : "", titled(last.cls || ""), last.title || last.sceneTitle || last.place || ""].filter(Boolean).join(", ");
+    const open = saves.filter((s) => s.ending !== "death");
+    const last = open.find((s) => s.id === app.settings.lastGame) || open[0];
+    if (!last) return;
+    const detail = [last.level ? "Level " + last.level : "", titled(last.cls || ""), (SCENES[last.scene] || {}).title || ""].filter(Boolean).join(", ");
     const cont = h("button", { type: "button", class: "btn btn-main btn-wide btn-two", id: "continue" },
       h("span", { text: "Continue as " + (last.name || "Claude") }),
       detail ? h("small", { text: detail }) : null);

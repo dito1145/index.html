@@ -1,7 +1,7 @@
 // The fight: big enemies that show their next move, your hand of abilities, and a fast event queue.
 import { app, engine, commit, go, resume, draw, ico, sfx, buzz, audio, toast, announce, report, abilityOf, itemOf, conditionOf, isCalm, enemyOf } from "./core.js";
 import { h, pic, signed, clamp, wait, longPress, sheet } from "./dom.js";
-import { abilityGlyph, explainAbility, explainConditions, explainItem, condChip, condRow, diceAt, DAMAGE, itemGlyph } from "./info.js";
+import { abilityGlyph, explainAbility, explainConditions, explainItem, condChip, condRow, diceAt, DAMAGE, itemGlyph, comboName } from "./info.js";
 import { createDie } from "./die3d.js";
 import { rollDice, verdict } from "./roll.js";
 import { face } from "./hud.js";
@@ -21,6 +21,7 @@ export function combatScreen({ opening = false } = {}) {
   let wake = null;
   let hp = { hero: app.state.hero.hp };
   const lines = [];
+  const fought = { before: app.state, events: [] };
   const first = opening ? app.opening : null;
   app.opening = null;
   if (first) hp.hero = first.hp;
@@ -146,9 +147,10 @@ export function combatScreen({ opening = false } = {}) {
     const dice = diceAt(def, app.state.hero.level) || (a.id === "strike" ? (a.text.match(/\d+d\d+/) || [""])[0] : "");
     const one = living().length === 1 && a.odds ? a.odds[living()[0].key] : null;
     const type = def.damage ? DAMAGE[def.damage.type] || def.damage.type : "";
+    const paired = comboName(a.combo);
     const meta = [dice ? dice + (type ? " " + type : def.heal ? " healing" : "") : def.kind === "guard" ? "Guard" : def.kind === "buff" ? "Boon" : def.kind === "debuff" ? "Hinder" : "", one !== null && one !== undefined && one < 100 ? one + "%" : a.target === "all" ? "all enemies" : ""].filter(Boolean).join(", ");
     return card({
-      id: a.id, glyph: abilityGlyph(def), name: a.name, meta, ready: a.ready, why: a.why, left: a.left, max: a.max, type: def.damage ? def.damage.type : def.kind,
+      id: a.id, glyph: abilityGlyph(def), name: a.name, meta, primed: !!a.primed && a.ready, badge: a.primed ? (paired ? "Combo: " + paired : "Combo") : "", ready: a.ready, why: a.why, left: a.left, max: a.max, type: def.damage ? def.damage.type : def.kind,
       info: () => explainAbility(a.id, a.id === "strike" ? { ...a, uses: null, damage: null, heal: null } : a),
       run: () => begin({ type: "ability", id: a.id }, a.target, a.name, a.odds),
     });
@@ -159,9 +161,9 @@ export function combatScreen({ opening = false } = {}) {
       info: () => explainItem(i.id), run: () => begin({ type: "item", id: i.id }, i.target, i.name),
     });
   }
-  function card({ id, glyph, name, meta, ready, why, left, max, type, info, run }) {
+  function card({ id, glyph, name, meta, ready, why, left, max, type, primed, badge, info, run }) {
     const main = h("button", { type: "button", class: "card-main", "aria-disabled": ready ? null : "true", dataset: { act: id } },
-      ico(glyph, "card-ico"), h("span", { class: "card-text" }, h("b", { text: name }), h("small", { text: ready ? meta : why || meta })),
+      ico(glyph, "card-ico"), h("span", { class: "card-text" }, h("b", { text: name }), h("small", { text: ready ? meta : why || meta }), primed ? h("small", { class: "card-combo", text: badge }) : null),
       max ? h("span", { class: "card-uses", role: "img", "aria-label": left + " of " + max + " uses left" }, Array.from({ length: Math.min(6, max) }, (_, i) => h("i", { class: i < left ? "on" : "" }))) : null);
     const press = longPress(main, () => { buzz(10); info(); });
     main.addEventListener("click", () => {
@@ -170,7 +172,7 @@ export function combatScreen({ opening = false } = {}) {
       if (!ready) { toast(why || "Not right now."); return; }
       run();
     });
-    return h("div", { class: "card t-" + (type || "none") + (ready ? "" : " off") }, main,
+    return h("div", { class: "card t-" + (type || "none") + (ready ? "" : " off") + (primed ? " primed" : "") }, main,
       h("button", { type: "button", class: "card-info", "aria-label": "About " + name, onclick: info }, ico("info")));
   }
 
@@ -263,6 +265,7 @@ export function combatScreen({ opening = false } = {}) {
       const over = !result.state.combat;
       const beforeView = view;
       commit(result.state);
+      fought.events.push(...result.events);
       const after = over ? beforeView : engine.combatView(result.state);
       node.classList.remove("aiming-now");
       foes.querySelectorAll(".target").forEach((n) => n.classList.remove("target"));
@@ -358,13 +361,14 @@ export function combatScreen({ opening = false } = {}) {
           hp[e.key] = Math.max(0, (hp[e.key] ?? enemy.now.hp) - n);
           enemy.setHp(hp[e.key], enemy.now.maxHp);
           tell((e.source === "sneak" ? "A sneak attack. " : "") + enemy.now.name + " takes " + n + " " + (DAMAGE[e.type] || e.type) + " damage" + (note ? ", " + lower(note) : "") + ".", "good");
+          if (e.combo) { float(enemy.node, "Combo: " + (comboName(e.combo) || "linked"), "combo"); sfx("success"); }
           float(enemy.node, n, "deal t-" + e.type + (e.crit ? " crit" : ""), note);
           enemy.node.dataset.hit = e.type;
           enemy.node.classList.remove("struck");
           void enemy.node.offsetWidth;
           enemy.node.classList.add("struck");
           shake(enemy.art, e.crit ? 11 : 6);
-          sfx(e.crit ? "crit" : e.type === "slash" || e.type === "pierce" || e.type === "blunt" ? "hit" : "magic");
+          sfx(e.crit ? "crit" : e.type === "slash" || e.type === "pierce" || e.type === "blunt" ? "hit" : "spell");
           buzz(e.crit ? [20, 20, 60] : 18);
         }
         return pause(ms);
@@ -434,7 +438,7 @@ export function combatScreen({ opening = false } = {}) {
     const two = e.adv && e.dice.length > 1;
     const canvas = h("canvas", { class: "mini-die" + (two ? " two" : ""), "aria-hidden": "true" });
     host.append(canvas);
-    const die = createDie(canvas, { count: two ? 2 : 1, calm: isCalm() });
+    const die = createDie(canvas, { count: two ? 2 : 1, calm: isCalm(), size: two ? 46 : 56 });
     const at = two ? e.dice.lastIndexOf(e.kept) : 0;
     sfx("roll");
     const spin = quickly() ? 0 : Math.max(200, ms - 250);
@@ -479,7 +483,7 @@ export function combatScreen({ opening = false } = {}) {
     const how = phase ? phase.phase : "win";
     const died = events.some((e) => e.t === "death");
     const word = how === "win" ? "Victory" : how === "flee" ? "Away" : died ? "The light goes out" : "You fall";
-    sfx(how === "win" ? "victory" : how === "flee" ? "flee" : "defeated");
+    sfx(how === "win" ? "victory" : how === "flee" ? "page" : "down");
     if (how === "win") buzz([30, 40, 30, 40, 80]);
     const xp = events.find((e) => e.t === "xp");
     announce(word);
@@ -491,7 +495,7 @@ export function combatScreen({ opening = false } = {}) {
     if (app.screen !== "combat") return;
     app.lastSaid = null;
     app.busy = false;
-    go("story", { events: events.filter((e) => !(e.t === "combat")) });
+    go("story", { events: events.filter((e) => e.t !== "combat"), won: how === "win" ? fought : null });
   }
 
   // ------------------------------------------------------------ sheets

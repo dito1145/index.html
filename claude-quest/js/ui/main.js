@@ -42,7 +42,7 @@ function firstTouch() {
 
 function leaving() {
   hush();
-  try { if (app.state && store.flushSave) store.flushSave(app.state); } catch (_) { /* the last autosave stands */ }
+  try { if (app.state && app.screen !== "title") store.flushSave(app.state); } catch (_) { /* the last autosave stands */ }
 }
 
 function offlineReady() {
@@ -79,6 +79,7 @@ function handOver() {
 
 async function start(data = {}) {
   await loadSettings();
+  audio.load();
   fitViewport();
   handOver();
   offlineReady();

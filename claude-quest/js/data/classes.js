@@ -359,7 +359,7 @@ export const CLASSES = [
     color: "#5f7f95", emblem: "rune",
   },
   { // put a foe under (stunned and marked), then hit the sleeper with what it fears
-    id: "dreamwalker", name: "Dreamwalker", role: "trickster", hitDie: 6, primary: "cha",
+    id: "dreamwalker", name: "Dreamwalker", role: "trickster", hitDie: 8, primary: "cha",
     text: "Put them to sleep, then show the sleeper what it fears. Rarely fully awake, often napping.",
     stats: ["cha", "dex", "con", "wis", "int", "str"], saves: ["wis", "cha"],
     skills: ["insight", "deception", "stealth", "arcana"],

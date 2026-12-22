@@ -206,7 +206,7 @@ export function enterScene(ctx, id) {
   }
   // The clock runs out once: the next quiet scene becomes the eclipse.
   if (
-    s.threat >= 100 && !s.flags.eclipse_called && !s.ending && !scene.combat &&
+    s.threat >= 100 && !s.flags.eclipse_called && !isDead(s) && !scene.combat &&
     regionOf(scene) !== "finale" && scene.id !== "hub.wake_again" && sceneOf("finale.eclipse")
   ) {
     scene = sceneOf("finale.eclipse");
@@ -224,7 +224,7 @@ export function enterScene(ctx, id) {
   if (arriving) addThreat(ctx, 3);
   if (!seen) applyEffects(ctx, scene.first);
   applyEffects(ctx, scene.enter);
-  if (scene.combat && !s.ending) beginSceneFight(ctx, scene);
+  if (scene.combat && !isDead(s)) beginSceneFight(ctx, scene);
   return true;
 }
 
@@ -289,7 +289,7 @@ export function sceneView(state) {
       }
       return out;
     });
-    if (!choices.length && !s.ending) choices = [leaveChoice()];
+    if (!choices.length) choices = [leaveChoice()];
   }
   return {
     id: scene.id, region: regionOf(scene), title: scene.title || "", backdrop: scene.backdrop || "road", mood: scene.mood || "calm",
@@ -368,7 +368,7 @@ function follow(ctx, branch) {
 export function travelTargets(state) {
   const s = { ...BLANK(), ...state };
   const here = sceneOf(s.scene);
-  if (!here || s.combat || s.ending || here.combat || regionOf(here) === "finale" || !own(s.visited, "hub.square")) return [];
+  if (!here || s.combat || isDead(s) || here.combat || regionOf(here) === "finale" || !own(s.visited, "hub.square")) return [];
   const ids = [];
   const region = regionOf(here);
   if (region === "hub") {

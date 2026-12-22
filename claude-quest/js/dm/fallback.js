@@ -33,7 +33,7 @@ const CANON = new Map(SAME.flatMap((line) => line.split(" ").map((w) => [w, line
 
 const stem = (w) => {
   if (CANON.has(w)) return CANON.get(w);
-  const cut = w.replace(/'s$/, "").replace(/(?<=..[^aeious])s$|(?<=...)(?:ing|ed)$/, "");
+  const cut = w.replace(/'s$/, "").replace(/(..[^aeious])s$/, "$1").replace(/(...)(?:ing|ed)$/, "$1");
   return CANON.get(cut) ?? CANON.get(`${cut}e`) ?? cut;
 };
 
@@ -89,20 +89,22 @@ const INTENTS = [
   ["break", /\b(?:break|smash|destroy|shatter|force open|kick down|bash|pry|tear|topple|push over|burn)\b/, roll("athletics", 14, "force")],
   ["heal", /\b(?:heal|bandage|patch up|treat|tend|stitch|first aid|mend)\b/, roll("medicine", 11, "skill")],
   ["pray", /\b(?:pray|kneel|bless|ask the gods|say grace|light a candle)\b/, roll("religion", 11, "mind")],
-  ["sing", /\b(?:sing|hum|whistle|play (?:a |my |the )?(?:song|tune|lute|music|harp|drum)|dance|perform|recite)\b/, roll("performance", 11, "skill")],
+  ["sing", /\b(?:sing|hum|whistle|play (?:a |my |the )?(?:song|tune|lute|music|harp|drum)|recite)\b/, roll("performance", 11, "skill")],
+  ["perform", /\b(?:perform|dance|juggle|cartwheel|backflip|somersault|show off|do (?:a |some )?(?:trick|tricks|handstand))\b/, roll("performance", 12, "skill")],
   ["joke", /\b(?:joke|jest|quip|pun|make (?:\w+ )?laugh|tease|tell (?:\w+ ){0,3}(?:joke|pun))\b/, roll("performance", 12, "honest")],
   ["comfort", /\b(?:comfort|console|hug|reassure|apologi[sz]e|thank|hold (?:his|her|their) hand|sit with)\b/, roll("insight", 10, "honest")],
   ["cast", /\b(?:cast|conjure|channel|invoke|summon|use my magic|spell)\b/, roll("arcana", 12, "mind")],
   ["pet", /\b(?:pet|stroke|scratch|feed) (?:the |a |that |my )?(?:\w+ )?(?:cat|dog|horse|fox|goat|mule|animal|bird|crow|hound|creature|pip)\b/, roll("animal", 10, "honest")],
   ["read", /\b(?:read|skim|decipher|translate|study the (?:book|letter|page|inscription|writing))\b/, roll("history", 11, "mind")],
+  ["flirt", /\b(?:flirt|kiss|seduce|make out|make love|sleep with|undress|strip|romance|fondle|grope|sex|sexy)\b/, null],
   ["help", /\b(?:help|aid|assist|lend a hand|carry (?:it|that|this) for|volunteer)\b/, null],
   ["eat", /\b(?:eat|drink|order|have (?:a|some) (?:drink|meal|soup|ale|tea|breakfast|bread)|taste|cook)\b/, null],
   ["brand", /\b(?:brand|the mark on my|my chest|my sternum)\b/, null],
-  ["remember", /\b(?:remember|recall|think back|my past|my memory|who am i)\b/, null],
+  ["remember", /\b(?:remember|recall|think back|my past|my memory|who am i|who made me|where (?:do|did) i come from)\b/, null],
   ["rest", /\b(?:rest|sleep|nap|camp|lie down|catch my breath|sit down|take a break)\b/, null],
-  ["give", /\b(?:give|hand|offer|donate|tip|pay)\b/, null],
+  ["give", /\b(?:give|hand (?:over|him|her|them|back)|offer|donate|tip|pay)\b/, null],
   ["talk", /\b(?:talk|speak|chat|greet|say|tell|ask|hello|hi|hey|introduce|question|converse|shout|call out|whisper)\b/, null],
-  ["go", /\b(?:go|walk|head|travel|visit|enter|return|leave|move|journey|follow|wander|cross|step)\b/, null],
+  ["go", /\b(?:go|walk|head|travel|visit|enter|return|leave|move|journey|follow|wander|cross|step|exit)\b/, null],
   ["look", /\b(?:look|examine|inspect|observe|watch|see|glance|peer|study|check|stare|gaze)\b/, null],
   ["wait", /\b(?:wait|linger|pause|stand still|do nothing|stay|breathe|think|sit|loiter|daydream|nothing)\b/, null],
 ];
@@ -163,6 +165,34 @@ function placeIn(text, travel) {
   return best?.id ?? null;
 }
 
+// "Leave", "go outside", "head back": the written choice that does that, if there is one.
+const LEAVING = /^(?:leave|exit|go (?:back )?(?:out|outside|away|back)|(?:walk|step|head|get) (?:back )?(?:out|outside|away|back|off)|return)\b/;
+const EXIT_LABEL = /^(?:leave|back|go back|head (?:back|out)|step (?:back|out)|walk (?:away|out)|return)\b/i;
+
+function exitFrom(text, d) {
+  if (!LEAVING.test(text) || tokens(text).length > 6) return null;
+  return d.choices.find((c) => !c.blocked && EXIT_LABEL.test(c.label))?.id ?? null;
+}
+
+// The thing a player points at: "examine the ledger closely" is about the ledger. Only plain single
+// objects count, so that no line written for furniture is ever said about a person.
+const THINGS = new Set(("ledger book page letter note map notice board poster sign inscription symbol rune painting picture portrait statue altar bell "
+  + "door gate window wall floor ceiling roof chimney fireplace hearth lamp lantern candle table desk counter shelf cupboard drawer cabinet chest box crate "
+  + "barrel cart wagon well bucket lock key machine furnace lever wheel gear chain rope pipe valve engine boat anchor net mirror clock stone rock tree log "
+  + "bag sack bed chair bench stool cup mug bottle jar pot kettle rug carpet curtain ladder grate hinge bridge grave tomb coffin skull bone file card "
+  + "index catalogue scroll sword shield helmet coat boot ring coin").split(" "));
+
+function thingIn(text) {
+  const words = tokens(text);
+  for (let i = 0; i < words.length; i++) {
+    if (!["the", "this", "that"].includes(words[i])) continue;
+    for (let j = i + 1; j <= i + 3 && j < words.length && !STOP.has(words[j]); j++) {
+      if (THINGS.has(words[j]) && !THINGS.has(words[j + 1])) return `the ${words.slice(i + 1, j + 1).join(" ")}`;
+    }
+  }
+  return null;
+}
+
 // Harder where the story is harder.
 function tune(ruling, d) {
   if (!ruling) return { skill: null, stat: null, dc: 10, adv: 0, approach: null };
@@ -181,7 +211,7 @@ export function matchIntent(typed, d) {
   const words = tokens(text);
   const here = peopleHere(d);
   const npc = personIn(text, here);
-  const base = { npc, text };
+  const base = { npc, text, thing: npc ? null : thingIn(text) };
   const hurt = d.state.hero.hp < d.state.hero.maxHp;
 
   let best = null;
@@ -193,6 +223,8 @@ export function matchIntent(typed, d) {
   if (best && best.score >= 0.62) {
     return { ...base, intent: "choice", choice: best.id, confidence: best.score, ruling: tune(null, d) };
   }
+  const exit = exitFrom(text, d);
+  if (exit) return { ...base, intent: "choice", choice: exit, confidence: 0.85, ruling: tune(null, d) };
 
   for (const [question, pattern] of QUESTIONS) {
     if (pattern.test(text) && (question !== "who" || npc)) {
@@ -202,10 +234,11 @@ export function matchIntent(typed, d) {
 
   // Long, many-part or negative sentences deserve a reader, so confidence drops.
   let doubt = 0;
-  if (words.length > 9) doubt += 0.15;
+  if (words.length > (/^(?:talk|speak|tell|ask|say)\b/.test(text) ? 13 : 9)) doubt += 0.15;
   if (words.length > 16) doubt += 0.25;
-  if (/[.;!?]\s+\S|\b(?:then|while|until|unless|because|so that|and)\b/.test(text)) doubt += 0.15;
+  if (/[.;!?]\s+\S|\b(?:then|until (?!morning|dawn|dark|noon|night|evening)|unless|because|so that|and)\b|(?:^|\b(?!a )\w+,? )while\b/.test(text)) doubt += 0.15;
   if (NEGATIVE.test(text)) doubt += 0.35;
+  if (/\b(?:burn|set fire|on fire|torch|explode|blow up)\b/.test(text)) doubt += 0.35;
   if (/\?\s*$/.test(typed)) doubt += 0.2;
   const sure = (n) => Math.max(0.1, Math.round((n - doubt) * 100) / 100);
 
@@ -253,14 +286,18 @@ export function matchIntent(typed, d) {
   if (!lead) {
     // A bare name is an attempt to talk to someone.
     if (npc && words.length <= 3) return { ...base, intent: "talk", confidence: 0.7, ruling: tune(null, d) };
+    // So is a question put to nobody in particular while someone is talking to you.
+    if (d.speaker && /^(?:why|what|who|how|when|where|is|are|do|does|did|have|has|can|will) /.test(text)) {
+      return { ...base, intent: "talk", confidence: 0.6, ruling: tune(null, d) };
+    }
     return { ...base, intent: "other", confidence: 0.1, ruling: tune(null, d) };
   }
 
   const ruling = tune(lead.ruling, d);
   if (lead.intent === "rest") ruling.rest = /\b(?:sleep|camp|night|long rest|lie down|bed)\b/.test(text) ? "long" : "short";
   // Violence with nobody to fight, gifts and open requests all depend on context the matcher lacks.
-  const plain = { look: 0.9, wait: 0.9, listen: 0.9, search: 0.9, sneak: 0.9, rest: 0.9, joke: 0.85, sing: 0.9, pray: 0.9, climb: 0.85, persuade: 0.85, lie: 0.85, threaten: 0.85, steal: 0.85, talk: 0.85, comfort: 0.85, read: 0.8, break: 0.8, pet: 0.9, eat: 0.85, brand: 0.6, remember: 0.6 };
-  const others = verbs.slice(1).filter((v) => v.at > lead.at + 2 && !["look", "go", "talk", "wait", "help", "give"].includes(v.intent));
+  const plain = { look: 0.9, wait: 0.9, listen: 0.9, search: 0.9, sneak: 0.9, rest: 0.9, joke: 0.85, sing: 0.9, perform: 0.9, pray: 0.9, climb: 0.85, persuade: 0.85, lie: 0.85, threaten: 0.85, steal: 0.85, talk: 0.85, comfort: 0.85, read: 0.8, break: 0.8, pet: 0.9, eat: 0.85, brand: 0.6, remember: 0.6 };
+  const others = verbs.slice(1).filter((v) => v.at > lead.at + 2 && !["look", "go", "talk", "wait", "help", "give", "brand", "remember"].includes(v.intent));
   let n = (plain[lead.intent] ?? 0.55) - 0.12 * others.length;
   if (lead.at > 14) n -= 0.15;
   return { ...base, intent: lead.intent, ability, item, confidence: sure(n), ruling };
@@ -270,6 +307,15 @@ export function matchIntent(typed, d) {
 
 // Runs a matched intent through the engine. Never touches the state itself.
 export function perform(state, m, engine) {
+  // A typed deed is a main action. If this turn's is spent, the turn ends first and the foes answer.
+  if (state.combat && state.combat.main < 1) {
+    const ended = engine.act(state, { type: "end" });
+    if (ended.state.combat && ended.state.combat.main > 0 && !ended.state.ending) {
+      const done = perform(ended.state, m, engine);
+      return { ...done, events: [...ended.events, ...done.events] };
+    }
+    return { ...ended, outcome: "none" };
+  }
   let result;
   if (m.choice) result = engine.choose(state, m.choice);
   else if (m.travel) result = typeof engine.travel === "function" ? engine.travel(state, m.travel) : engine.applyDelta(state, { goto: m.travel });
@@ -300,15 +346,18 @@ const RECENT = 14;
 
 // Picks a line this game has not used lately, and that has everything it needs.
 function pick(pool, slots, recent, seed) {
-  const usable = pool.filter((line) => [...line.matchAll(/\{(\w+)\}/g)].every(([, slot]) => slots[slot]));
+  let usable = pool.filter((line) => [...line.matchAll(/\{(\w+)\}/g)].every(([, slot]) => slots[slot]));
   if (!usable.length) return "";
+  // Lines about the very thing the player named come first, while there are fresh ones.
+  const pointed = usable.filter((line) => line.includes("{thing}") && !recent.includes(mark(line)));
+  if (pointed.length) usable = pointed;
   const start = hash(seed) % usable.length;
   const order = usable.map((_, i) => usable[(start + i) % usable.length]);
   // Everything used lately: take the one used longest ago.
   const line = order.find((l) => !recent.includes(mark(l)))
     ?? order.reduce((a, b) => (recent.lastIndexOf(mark(a)) <= recent.lastIndexOf(mark(b)) ? a : b));
   recent.push(mark(line));
-  return line.replace(/\{(\w+)\}/g, (_, slot) => slots[slot]);
+  return line.replace(/\{(\w+)\}/g, (_, slot) => slots[slot]).replace(/(^|[.!?]["\u201d]? |\n)the /g, "$1The ");
 }
 
 // Questions about the hero or the place that need neither dice nor a DM. Null when there is no answer.
@@ -317,6 +366,13 @@ export function plainAnswer(m, d, typed) {
   if (!narrative) return null;
   const state = remember(d.state, { text: typed, narrative, choices: d.state.aiChoices ?? [] });
   return { state, events: [], narrative, choices: state.aiChoices, via: "offline", outcome: "none" };
+}
+
+// "Mira", not "Mira Vance", and "the Archivist" in the middle of a sentence.
+function shortName(id) {
+  const person = PEOPLE.find((p) => p.id === id);
+  if (!person) return personName(id);
+  return /^The /.test(person.name) ? `the ${person.call}` : person.call;
 }
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -351,7 +407,7 @@ function answer(m, d, state) {
 // Small rewards for typed play, once per kind of deed in each scene, so nobody farms the furniture.
 const REWARDS = {
   search: { xp: 5, gold: 4 }, listen: { xp: 5 }, read: { xp: 5 }, pray: { xp: 5 }, climb: { xp: 5 }, break: { xp: 3 },
-  sneak: { xp: 5 }, sing: { xp: 5, approval: 1 }, joke: { approval: 2 }, comfort: { approval: 3 }, persuade: { xp: 5, approval: 2 },
+  sneak: { xp: 5 }, sing: { xp: 5, approval: 1 }, perform: { xp: 5, approval: 1 }, joke: { approval: 2 }, comfort: { approval: 3 }, persuade: { xp: 5, approval: 2 },
   lie: { xp: 5 }, threaten: { approval: -3 }, steal: { gold: 6, approval: -4 }, help: { approval: 2, free: true }, pet: { approval: 1 },
 };
 
@@ -414,8 +470,9 @@ export function offlineFreeText({ state, text, ruling, engine }) {
   const present = m.npc ? peopleHere(d).includes(m.npc) : Boolean(d.speaker);
   const who = present ? m.npc ?? d.speaker : null;
   const slots = {
-    who: who ? personName(who) : "",
-    absent: m.npc && !present ? personName(m.npc) : "",
+    who: who ? shortName(who) : "",
+    absent: m.npc && !present ? shortName(m.npc) : "",
+    thing: m.thing ?? "",
     ability: m.ability?.name ?? "",
     item: m.item?.name?.toLowerCase() ?? "",
     foe: m.foe?.name ?? "",
@@ -464,6 +521,10 @@ const LINES = {
     "The closer you look, the more ordinary it gets. Then somebody coughs and you find you have been staring.",
     "You take it in from left to right and then from right to left, in case the place was hiding something from people who only read one way.",
     "Dust, mostly. Good dust, though. It shows where hands have been, and one of the hands was in a hurry.",
+    "You give {thing} your full attention. It has not had anybody's full attention in some time, and it shows.",
+    "You look at {thing} from the front, then from the side, where most things keep their secrets. A scratch, a thumbprint, a repair somebody was proud of.",
+    "Up close, {thing} is older than it pretends to be. Someone has touched the same spot over and over, for luck or out of worry.",
+    "You lean in. There is nothing wrong with {thing}. You file that under suspicious and move on.",
     "You study {who} for a moment. {who} lets you, which tells you more than the studying did.",
   ] },
   wait: { none: [
@@ -481,12 +542,16 @@ const LINES = {
       "Behind the obvious place is a less obvious place, and in the less obvious place is something worth pocketing.",
       "Your fingers find the loose edge before your eyes do. Whoever hid this trusted the dark more than it deserved.",
       "There. Folded small and pushed deep, the way people hide things they mean to come back for.",
+      "You go over {thing} an inch at a time, and at the fourth inch it gives something up: a gap, a catch, a few coins pushed in behind.",
+      "Whoever last had {thing} was careful, and careful people leave things exactly where you would expect a careful person to leave them. You collect.",
       "You turn up a few coins and the clear impression that somebody searched here before you, less politely.",
     ],
     fail: [
       "You find a button. You look for the coat, on principle, and do not find that either.",
       "If there is anything here, it is better at this than you are.",
       "You search thoroughly and come away with clean corners and dirty knees.",
+      "You learn a good deal about {thing}, all of it true and none of it useful.",
+      "You search {thing} twice, the second time out of pride. It has been emptied by an expert, or it was never full.",
       "You find where something used to be. The shape of it is still there in the dust, and that is all it is willing to tell you.",
       "Nothing. You put everything back a little neater than it was, which will worry somebody.",
     ],
@@ -639,6 +704,20 @@ const LINES = {
       "A dog joins in. The general feeling is that the dog has the better ear.",
     ],
   },
+  perform: {
+    success: [
+      "It works, which surprises everyone, you included. There is one clap, then several.",
+      "Your body knows how to do this and has been waiting for you to ask. You land it. Somebody whistles.",
+      "You finish with a flourish you did not plan. For a breath the whole place is on your side.",
+      "It goes so well that a stranger asks where you trained. You would like to know that too.",
+    ],
+    fail: [
+      "The first half is magnificent. The second half is mostly furniture.",
+      "You commit, the floor does not, and you end up looking at the ceiling. It is a decent ceiling.",
+      "It nearly works. People are kind about it, which is worse.",
+      "Something in your knee has an objection and raises it at the top of the arc.",
+    ],
+  },
   joke: {
     success: [
       "{who} does not laugh. {who} does turn away rather quickly, with shoulders that are not quite steady.",
@@ -732,6 +811,12 @@ const LINES = {
     "You turn to {absent} and find a coat hook. It bears a slight resemblance.",
     "You will have to find {absent} first. For now you rehearse it under your breath, and win.",
   ] },
+  flirt: { none: [
+    "You think better of it, and nobody ever knows there was anything to think better of.",
+    "Not here, not now, and on reflection not you. You find something interesting to look at on the wall.",
+    "You have nine hundred words for patience and use one of them. The moment goes by with its hat on.",
+    "You let that thought walk past without asking its name.",
+  ] },
   attack: { none: [
     "Your fist closes. You look for somebody who has earned it, and find only people having an ordinary day.",
     "You swing at the air. The air has it coming, but it does not go down.",
@@ -742,10 +827,22 @@ const LINES = {
     "You set your feet and raise your guard. Nothing happens to you, very convincingly.",
     "You brace for it. It must have been told, because it does not come.",
   ] },
-  flee: { none: [
-    "You run. After forty paces you notice you are the only one doing it, and slow to a brisk walk.",
-    "You look for the quickest way out and find it, and knowing where it is turns out to be nearly as good as using it.",
-  ] },
+  flee: {
+    success: [
+      "You run, and nothing about it is dignified, and it works. Behind you the noise gets smaller.",
+      "You pick the gap before it closes and go through it sideways. By the time you look back there is distance, which is all you wanted.",
+      "You leave. It is the best idea anybody has had in the last minute.",
+    ],
+    fail: [
+      "You turn to go and find that they thought of it first.",
+      "Three steps. Then there is somebody in the fourth one.",
+      "The way out closes while you are still admiring it.",
+    ],
+    none: [
+      "You run. After forty paces you notice you are the only one doing it, and slow to a brisk walk.",
+      "You look for the quickest way out and find it, and knowing where it is turns out to be nearly as good as using it.",
+    ],
+  },
   travel: { none: [
     "You go. The road does what roads do, and {place} comes up to meet you.",
     "You set off for {place} at the pace of someone who has decided.",
@@ -755,7 +852,7 @@ const LINES = {
     "You walk a little way in that direction. It turns into the sort of path that sheep make, and sheep have no plans.",
     "You take a few steps, and the ground offers no objection. Whatever you are looking for is not down this way today.",
     "You wander, and arrive with some ceremony at the place you started. It looks different from this side.",
-    "There is a wall where your road would be. It is a good wall. Somebody was proud of it.",
+    "You get as far as the edge of things and stop. There is still something here you have not finished, and your feet know it before you do.",
   ] },
   rest: { none: [
     "You sit down with your back to something solid and let your eyes close. When they open, the light has moved and most of you is glad of it.",
@@ -830,16 +927,23 @@ const MOOD_LINES = {
     "Somewhere a kettle starts to complain.",
     "The afternoon goes on being an afternoon.",
     "A cat crosses the open ground as if it had paid for it.",
+    "Two people nearby resume an argument about turnips, exactly where they left it.",
+    "Someone laughs at something that has nothing to do with you, and the air is lighter for it.",
+    "A door opens, thinks better of it, and closes.",
   ],
   tense: [
     "Nobody here has sat down for some time.",
     "The talk around you has gone careful at the edges.",
     "Someone shuts a door that had been open all day.",
+    "Three people are very busy not looking at the same thing.",
+    "You notice where your hands are. So does everybody else.",
   ],
   eerie: [
     "Your shadow arrives a moment after you do.",
     "The quiet has a shape to it, and you are standing in the middle.",
     "Behind you, something puts itself back where it was.",
+    "You count your own footsteps and come out one short.",
+    "The air tastes of old paper and pennies, and then of nothing at all.",
   ],
   battle: [
     "Your ears are full of your own blood.",

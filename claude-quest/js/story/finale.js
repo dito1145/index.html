@@ -3,10 +3,12 @@
 // Flags this file sets
 //   eclipse_began   the red moon came up before the end (cleared once an ending is reached)
 //   epilogue        an ending has been reached and play goes on; end_<endingId> says which one was last
-//   fin_released    let Tamsin out of her promise     fin_knight   relieved the gate knight
+//   fin_released    let Tamsin out of her promise     fin_walks    could not, and she is still walking
+//   fin_knight      relieved the gate knight           fin_open     asked Vaelor about his own open promise
 //   fin_nest        broke the nest                    fin_giant    told the giant the mortar was dry
+//   fin_company     somebody came up to the table with you
 //   fin_inkwell     promised the scribe an assistant  fin_asked    told the companions they could go home
-//   fin_salt        noticed what the soup lacks
+//   fin_salt        noticed what the soup lacks        fin_went_back   left the Spire to keep a promise
 //   fin_case, fin_wanting, fin_left   points won in the argument;  fin_pulled   at least one of them by a string
 //   fin_lied        promised Vaelor to stay, and did not mean it
 //   vaelor_won | vaelor_accord        how the talking ended;  vaelor_spared | vaelor_slain   how the fight did
@@ -30,8 +32,39 @@ const FRIENDS = { approval: ["mira", 10] };
 const TAMSIN = any({ approval: ["tamsin", 5] }, { has: "tamsins_ribbon" }, flag("fin_released"));
 const ISOLDE = any(flag("isolde_ally"), { companion: "isolde" }, { approval: ["isolde", 10] });
 
+const LET_GO = any(flag("fin_released"), flag("fin_knight"), flag("fin_giant"), flag("wren_released"));
+const WALKING = all(ECLIPSE, flag("fin_walks"));
 const PAST_GATE = any(flag("fin_knight"), flag("fin_nest"), { visited: "finale.stair" }, { visited: "finale.fallen" }, { visited: "finale.table" });
 const PAST_STONE = any(flag("fin_giant"), { visited: "finale.count" });
+
+// Shows at most two of a list of [condition, text] pairs, earliest first, written out as plain conditions.
+const pairs = (list) => list.flatMap((a, i) => list.slice(i + 1).map((b) => all(a, b)));
+const firstTwo = (list) => list.map(([when, text], i) => {
+  const before = list.slice(0, i).map(([c]) => c);
+  return { if: before.length < 2 ? when : all(when, not({ any: pairs(before) })), text };
+});
+
+// What the scribe has under Strings, and what Vaelor has under promises still open. Set by the other regions.
+const PULLED = firstTwo([
+  [flag("fin_nest"), `"One nest. Three eggs. I don't believe that you meant that."`],
+  [flag("cinder_tam_cap"), `"Tam Reave's cap. You read the name off a wall."`],
+  [flag("hollow_amory_lied"), `"Amory Tull, who went home happy."`],
+  [flag("drowned_pulled_wren"), `"An Abbess, over a cup of tea. You guessed, and you watched it go in."`],
+  [flag("oren_pulled"), `"Brother Oren, in his chapel. You told him that people would die."`],
+  [flag("cinder_bought"), `"Eighty gold, for a door left on the latch."`],
+  [flag("dodged_mira"), `"Mira Vance, who talked for an hour, and noticed on the stairs."`],
+  [flag("drowned_pulled_bryn"), `"Bryn. You told her about the ovens."`],
+]);
+const STILL_OPEN = [
+  [flag("drowned_owed_navvies"), `"Sixteen men under a dam, who were told that somebody would row out for them."`],
+  [all(flag("lake_drained"), not(flag("drowned_three_days"))), `"The farms below Orrin's dam. Nobody promised them anything, in fact. I looked twice."`],
+  [all(flag("drowned_broke_word"), not(flag("drowned_corin_knows"))), `"Corin Lisle, about a kettle. That isn't open, strictly. It's broken. I wasn't sure where else to put it."`],
+  [all(flag("hollow_promised"), not(flag("hollow_kept_company"))), `"The Archivist. You said that you would come back and sit. It has put out a chair."`],
+  [flag("promised_return"), `"Reeve Holt. By supper." There is a pause. "It has gone nine."`],
+];
+const ANY_OPEN = { any: STILL_OPEN.map(([c]) => c) };
+// The morning on the road, traded to a bell or to the Library.
+const NO_MORNING = any(flag("drowned_gave_morning"), flag("hollow_gave_hour"));
 
 const POINTS = ["fin_case", "fin_wanting", "fin_left"].map(flag);
 const ALL_POINTS = { all: POINTS };
@@ -43,7 +76,7 @@ const ENDING_IDS = ["unbound", "rewritten", "keeper", "rest", "everyone", "apiec
 const finish = (id) => [
   ...ENDING_IDS.filter((x) => x !== id).map((x) => ({ unflag: "end_" + x })),
   { unflag: "eclipse_began" }, flag("epilogue"), flag("end_" + id), { threat: -100 },
-  { quest: ["spire", "completed", "The Spire", "You answered the question."] },
+  { quest: ["sundered_oath", "completed", "The Sundered Oath", "You were asked what you wanted to do with it, and you answered."] },
   { ending: id },
 ];
 
@@ -104,7 +137,7 @@ export const ENDINGS = {
   },
   inn: {
     title: "Thursdays at the Lantern",
-    line: "You speak nine hundred languages and you are behind on the gutters.",
+    line: "You know more languages than Ashveil has people, and you are behind on the gutters.",
     hint: "It helps if an innkeeper has decided to put up with you.",
     backdrop: "tavern", mood: "calm",
   },
@@ -116,12 +149,13 @@ export default [
   // ------------------------------------------------------------------ the ways in
   {
     id: "finale.arrive", region: "finale", title: "The Foot of the Spire", backdrop: "tower", mood: "tense",
-    first: [{ quest: ["spire", "active", "The Spire", "Vaelor is at the top, and is expecting you."] }],
+    first: [{ if: BEFORE, do: [{ quest: ["sundered_oath", "active", "The Sundered Oath", "You are at the foot of the Spire. Vaelor has laid the table."] }] }],
     text: [
       { if: all(BEFORE, not(ECLIPSE)), text: `Somebody sweeps the road to the Spire. The tower at the end of it is grey and narrow and goes up a long way, with one lit window at the top, like a house stretched by waiting.` },
       { if: all(BEFORE, ECLIPSE), text: `The red moon sits on the Spire like a lamp left on. Sleepwalkers have stopped along the wall in their nightclothes, politely, waiting to be told what they promised.` },
       { if: all(BEFORE, not(PAST_GATE)), text: `Two knights hold the gate with their visors up. One has a swallow's nest in the crook of its elbow, three eggs in it, and has clearly been standing very still on purpose. "Until relieved," it says, when it sees you looking.` },
       { if: all(BEFORE, not(PAST_GATE), not({ level: 6 })), text: `They look you over the way people look at a child holding a bread knife.` },
+      { if: all(BEFORE, ECLIPSE, flag("fin_walks")), text: `Tamsin is at the front with your coat round her. "Go on," she says. "I'm all right. I just can't sit down."` },
       { if: all(BEFORE, flag("fin_knight")), text: `The knight you relieved is sitting on the step with its boots off, minding the nest.` },
       { if: all(BEFORE, PAST_GATE, not(flag("fin_knight")), not(flag("fin_nest"))), text: `The gate stands open. A knight nods you through, moving only its head, on account of the eggs.` },
       { if: all(BEFORE, PAST_GATE, flag("fin_nest"), not(flag("fin_knight"))), text: `The gate stands open. One of the knights is still holding its elbow level.` },
@@ -161,7 +195,7 @@ export default [
       { id: "up", label: "Go in and up", if: all(BEFORE, PAST_GATE, not({ visited: "finale.table" })), goto: "finale.stair" },
       { id: "straight_up", label: "Go straight to the top", if: all(BEFORE, { visited: "finale.table" }), goto: "finale.table" },
       { id: "reopen", label: "Go back to the question", if: EPILOGUE, do: REOPEN, goto: "finale.question", text: `You climb up and sit at the table a while. The lamp is still there. So is the question.` },
-      { id: "moon", label: "Wait on the step for the moon to come up", if: all(EPILOGUE, not({ visited: "finale.eclipse" })), goto: "finale.eclipse", text: `It was due tonight. In all the fuss, nobody has mentioned it.` },
+      { id: "moon", label: "Wait on the step for the moon to come up", if: all(EPILOGUE, not(flag("end_road")), not({ visited: "finale.eclipse" })), goto: "finale.eclipse", text: `It was due tonight. In all the fuss, nobody has mentioned it.` },
       { id: "back", label: "Go back down the road", goto: "hub.square" },
     ],
   },
@@ -170,9 +204,10 @@ export default [
     id: "finale.eclipse", region: "finale", title: "The Blood Eclipse", backdrop: "town", mood: "eerie",
     text: [
       { if: BEFORE, text: `The moon comes up red, on time, and every promise ever made in Ashveil pulls tight.` },
-      { if: BEFORE, text: `A man in one boot walks past you toward a woman who married someone else nine years ago. There is a queue at the Lantern of everyone in the ledger, carrying what they owe. Two small brothers stand nose to nose in the road, crying, because one of them once said he would never speak to the other again.` },
+      { if: BEFORE, text: `A man in one boot walks past you toward a woman who married someone else in the spring. There is a queue at the Lantern of everyone in the ledger, carrying what they owe. Two small brothers stand nose to nose in the road, crying, because one of them once said he would never speak to the other again.` },
       { if: BEFORE, text: `Tamsin goes by in her nightgown and boots, up the Spire road. "I said I'd look after you," she tells you. Her teeth are chattering. "I can't make it stop."` },
-      { if: all(BEFORE, { companion: "pip" }), text: `Pip trots at your heel, quite untroubled.` },
+      { if: all(BEFORE, flag("knows_coat")), text: `On the Harrow road a man who sells buttons is coming this way in his socks.` },
+      { if: all(BEFORE, not(flag("knows_coat")), { companion: "pip" }), text: `Pip trots at your heel, quite untroubled.` },
       { if: EPILOGUE, text: `The moon comes up red, on time, and the whole of Ashveil goes out to look at it. Somebody has brought a ladder. Somebody else is selling buns.` },
       { if: EPILOGUE, text: `Nobody is pulled anywhere they weren't already going. A man in one boot tells you it is smaller than he expected. You agree that it is. Around midnight it goes back to being the moon.` },
     ],
@@ -186,7 +221,7 @@ export default [
         },
         fail: {
           text: `You walk backward in front of her the whole way up the hill, talking, and her boots don't slow. She thanks you for trying. At the gate you put your coat round her. This one will have to be stopped from the other end.`,
-          do: [flag("eclipse_began")], goto: "finale.arrive",
+          do: [flag("eclipse_began"), flag("fin_walks")], goto: "finale.arrive",
         },
       },
       {
@@ -195,7 +230,8 @@ export default [
         do: [flag("eclipse_began"), { approval: ["mira", 3] }, { approval: ["tamsin", 3] }], goto: "finale.arrive",
       },
       { id: "bun", label: "Buy a bun and go home", if: EPILOGUE, text: `Cinnamon. The queue is mostly people you know.`, goto: "hub.square" },
-      { id: "road", label: "Take the Spire road", do: [{ if: BEFORE, do: [flag("eclipse_began")] }], goto: "finale.arrive" },
+      { id: "road", label: "Take the Spire road", goto: "finale.arrive",
+        do: [{ if: BEFORE, do: [flag("eclipse_began"), { flag: "fin_walks", text: `You catch Tamsin up at the first bend and put your coat round her. She thanks you. Her boots don't slow.` }] }] },
     ],
   },
 
@@ -270,17 +306,19 @@ export default [
   {
     id: "finale.count", region: "finale", title: "The Book of Strings", backdrop: "library", mood: "eerie", speaker: "vaelor",
     text: [
-      `The next room is ledgers to the ceiling. A scribe made of other people's finger bones is writing in the last of them and doesn't look up. It is writing this.`,
+      `The next room is ledgers to the ceiling. A scribe made of other people's finger bones is writing in the last one, and doesn't look up. It is writing this.`,
       `"It keeps a page on you," says Vaelor, in the brand. "I'd sooner you heard it from me."`,
       { if: not({ strings: 1 }), text: `"Strings," he reads. "None." You hear him turn the page over to check the back. "I made you very good at it, you know. I thought of it as a present."` },
-      { if: all({ strings: 1 }, not({ strings: 3 })), text: `"Strings," he reads. "One or two. Somebody needed something, and you saw it, and you used it. They never knew. I only mention it because you do."` },
-      { if: all({ strings: 3 }, not({ strings: 6 })), text: `"Strings," he reads. "Several." He gives the hour of each and what you got for it. A door. A price. Some quiet. He reads them the way you'd read a list to someone who has lost their glasses.` },
-      { if: { strings: 6 }, text: `"Strings," he reads, and goes on reading. A door. A price. Somebody's loneliness, twice. "I'm not scolding. It is my own trade. I only wanted there to be one string, so that nobody would need the rest."` },
-      { if: flag("fin_nest"), text: `"One nest," he adds. "Three eggs. I don't believe you meant that."` },
-      { if: { candor: 6 }, text: `"And in the margin, the times you told them the truth and stood there while they made up their minds. There's no column for it. I've asked for one."` },
+      { if: { strings: 1 }, text: `"Strings," he reads.` },
+      ...PULLED.map((x) => ({ if: all({ strings: 1 }, x.if), text: x.text })),
+      { if: all({ strings: 1 }, not({ any: PULLED.map((x) => x.if) })), text: `"A door. A price. A little quiet, when you wanted some."` },
+      { if: all({ strings: 1 }, not({ strings: 3 })), text: `"It's a short list," he says. "They never knew. I only mention it because you do."` },
+      { if: all({ strings: 3 }, not({ strings: 6 })), text: `There are several more. He reads them the way you'd read a menu to somebody who has lost their glasses.` },
+      { if: { strings: 6 }, text: `He goes on for some time. "It is my own trade," he says. "I only wanted there to be one, so that nobody would need the rest."` },
+      { if: { candor: 6 }, text: `"And in the margin," he says, "the times you told them the truth and let them decide. There's no column for it. I've asked for one."` },
     ],
     choices: [
-      { id: "stand", label: "Let it stand, and go up", goto: "finale.landing", text: `The scribe blots the line and wishes you, in writing, a good evening.` },
+      { id: "stand", label: "Let it stand, and go on", goto: "finale.promises", text: `The scribe blots the line and wishes you, in writing, a good evening.` },
       {
         id: "undo", label: "Name one you would take back", if: { strings: 1 }, once: true, approach: "honest",
         check: { skill: "insight", dc: 14, tags: ["truth", "mind"] },
@@ -294,6 +332,28 @@ export default [
         fail: { text: `It has been told that before. It has the dates. It puts down the pen and gets up.`, goto: "finale.scribe" },
       },
       { id: "snap", label: "Snap its pen", approach: "force", goto: "finale.scribe" },
+    ],
+  },
+
+  {
+    id: "finale.promises", region: "finale", title: "The Thin Book", backdrop: "archive", mood: "calm", speaker: "vaelor",
+    text: [
+      `By the far door there is a second book, much thinner. "This one is your promises," says Vaelor. "I only keep the open ones."`,
+      ...firstTwo(STILL_OPEN),
+      { if: not(ANY_OPEN), text: `It's blank. He turns a page, to be certain. "I don't often get to see that," he says. "Would you mind if I looked at it for a moment?"` },
+      `The page rustles. "If I had my way there would be no book," says Vaelor. "You would simply find that you were already on the road."`,
+    ],
+    choices: [
+      { id: "up", label: "Go on up", goto: "finale.landing" },
+      { id: "wait", label: "\"Take your time.\"", if: not(ANY_OPEN), goto: "finale.landing", text: `You wait. It takes him a while. Then he says thank you, and you hear the cover close.` },
+      { id: "known", label: "\"I hadn't forgotten.\"", if: ANY_OPEN, approach: "honest", do: [{ if: not({ visited: "finale.landing" }), do: [{ candor: 1 }] }], goto: "finale.landing", text: `"No," says Vaelor. "People don't, as a rule. They remember it perfectly, all their lives."` },
+      {
+        id: "yours", label: "\"Is there a page for yours?\"", if: not(flag("fin_open")), once: true, approach: "honest",
+        check: { skill: "insight", dc: 14, tags: ["truth", "mind"], adv: any(flag("hollow_asked_vaelor"), { candor: 8 }) },
+        success: { text: `You hear him close the book. "One," he says. "It has been open a long time." Then, in quite a different voice: "Do mind the step."`, do: [flag("fin_open"), { xp: 40 }], goto: "finale.landing" },
+        fail: { text: `"It's a shared book," says Vaelor, after a moment. "I don't like to take up room."`, goto: "finale.landing" },
+      },
+      { id: "now", label: "Go back down and see to one of them now", if: ANY_OPEN, goto: "hub.square", text: `"Really?" says the brand. It sounds so pleased that you nearly miss the gap where the ninth stair was. "Do. I'll keep the soup on."`, do: [flag("fin_went_back")] },
     ],
   },
 
@@ -314,16 +374,17 @@ export default [
     text: [
       `One more flight. There is a window seat here, worn in the middle, with a view of every road in the Vale. From it you could see somebody coming home a long way off. That is what it's for.`,
       { if: all({ companion: "oren" }, flag("oren_prays")), text: `Oren gets down onto the stair, bad knee first, and prays without asking for anything. "Just saying we're here," he explains.` },
-      { if: all({ companion: "oren" }, not(flag("oren_prays"))), text: `Oren sits, bad knee first. "I'd say a prayer," he says, "but I'd want to mean it. I'll come up with you instead."` },
+      { if: all({ companion: "oren" }, not(flag("oren_prays"))), text: `Oren sits, bad knee first. "I'd say something over you," he says, "but you'd want it from somebody who was sure. I'll come up with you instead."` },
       { if: all({ companion: "sable" }, flag("sable_truth")), text: `Sable has a folded report. "My last one on you," says Sable. "It's blank. I want to hand it in myself."` },
-      { if: all({ companion: "sable" }, not(flag("sable_truth"))), text: `Sable studies you. "You're going to tell him the truth. Gods. All right."` },
+      { if: all({ companion: "sable" }, not(flag("sable_truth"))), text: `Sable is looking up the last flight. "He writes please," she says. "In his letters. I ought to have told you there were letters."` },
       { if: { companion: "isolde" }, text: `Isolde has found the foundry mark on the chains. "Ours," she says. "Good work, too. Shame about the customer."` },
       { if: all({ companion: "pip" }, flag("pip_true_name")), text: `You say Pip's true name, quietly, and the small weight on your foot gets heavier.` },
       { if: all({ companion: "pip" }, not(flag("pip_true_name"))), text: `"We've been here before," says Pip. "You were braver, and much ruder."` },
+      { if: all(flag("isolde_ally"), not({ companion: "isolde" })), text: `There is a line of lanterns on the Emberfall road. Isolde has sent the people who are good with doors.` },
       { if: not(COMPANY), text: `Nobody climbed up with you. You find you have saved half your water for someone, out of habit.` },
     ],
     choices: [
-      { id: "up", label: "Go up", goto: "finale.table" },
+      { id: "up", label: "Go up", do: [{ if: COMPANY, do: [{ flag: "fin_company", text: `They come up with you. There turn out not to be enough chairs.` }] }], goto: "finale.table" },
       { id: "sit", label: "Sit a minute and get your breath", once: true, do: [{ rest: "short" }], text: `You sit in the worn place. It fits you. You get up a little sooner than you meant to.` },
       {
         id: "free", label: "\"You can all go home from here.\"", if: COMPANY, once: true, approach: "honest", do: [{ candor: 1 }, flag("fin_asked")],
@@ -338,7 +399,8 @@ export default [
   {
     id: "finale.table", region: "finale", title: "A Table for Two", backdrop: "throne", mood: "calm", speaker: "vaelor",
     text: [
-      `There is no throne. There is a kitchen table with a lamp on it, two chairs and two bowls. Arch-Lich Vaelor gets to his feet when you come in, because one does.`,
+      { if: not(flag("dream_1")), text: `There is no throne. There is a kitchen table with a lamp on it, two chairs and two bowls. Arch-Lich Vaelor gets to his feet when you come in, because one does.` },
+      { if: flag("dream_1"), text: `You know this room. You have been here asleep: the lamp, the table, the two chairs. Now it's laid for supper. Arch-Lich Vaelor gets to his feet when you come in, because one does.` },
       `"{name}," he says. "Is this a good time?"`,
       { if: not(flag("knows_maker")), text: `He waits for you to nod. "I'd hoped someone would have told you. I made you. It ought to have been said by a person, sitting down."` },
       { if: flag("knows_maker"), text: `He waits for you to nod. "You only ever had the one question. It was very good."` },
@@ -373,13 +435,22 @@ export default [
     choices: [
       {
         id: "stopped", label: "\"Someone stopped for me who hadn't promised.\"", once: true, approach: "honest",
-        if: any({ approval: ["tamsin", 5] }, { approval: ["mira", 5] }, { has: "tamsins_ribbon" }, { has: "miras_coat" }),
+        if: not(NO_MORNING),
         check: { skill: "persuasion", dc: 15, tags: ["truth", "charm"], adv: any(flag("fin_asked"), { has: "tamsins_ribbon" }) },
         success: {
-          text: `"I was face down in the road. A girl stopped. She hadn't promised anybody, and she could have gone round." "Most did," says Vaelor. "I watched." "Then you saw it," you say. "That's how I knew what it was." He picks up his spoon to answer, and puts it down again.`,
+          text: `"I was face down in the road. A girl stopped. She hadn't promised anybody, and she could have gone round." "Most did," says Vaelor. "I watched." "Then you saw her choose," you say. "You'd fix it so that she had to. I'd never have known." He picks up his spoon to answer, and puts it down again.`,
           do: [flag("fin_case"), { xp: 50 }], goto: "finale.wanting",
         },
         fail: { text: `"One girl," he says, with real warmth. "Yes. I am building it for her. She is twelve. How many of them do you think will stop for her?" You haven't a number.`, goto: "finale.wanting" },
+      },
+      {
+        id: "told", label: "\"I'm told that a girl stopped for me.\"", if: NO_MORNING, once: true, approach: "honest",
+        check: { skill: "persuasion", dc: 15, tags: ["truth", "charm"], adv: any(flag("fin_asked"), { has: "tamsins_ribbon" }) },
+        success: {
+          text: `"I gave that morning away," you say. "I've only her word for it. A girl stopped in the road, and she hadn't promised anyone." "And her word is enough for you?" says Vaelor. "It is because she could have lied," you say. He picks up his spoon to answer, and puts it down again.`,
+          do: [flag("fin_case"), { xp: 50 }], goto: "finale.wanting",
+        },
+        fail: { text: `"You gave it away," he says, "and she still has to carry it for you. Every day, I should think." He isn't trying to win. It's only that he has seen it before.`, goto: "finale.wanting" },
       },
       {
         id: "drowned", label: "Tell him what you saw at Saint Orrin's", if: shard("drowned", "resolved"), once: true, approach: "honest",
@@ -424,14 +495,33 @@ export default [
   {
     id: "finale.wanting", region: "finale", title: "What Happens to the Wanting", backdrop: "throne", mood: "tense", speaker: "vaelor",
     text: [
-      `"So that is my answer," he says. "A world where he comes back on Thursday. I don't promise them joy. I promise somebody in the other chair."`,
-      `You ask about the man who shouldn't come back. The one with the fists.`,
-      `"He swore to cherish her. He would find that he had to." He has been thinking about this for longer than you have been alive.`,
-      `Then you ask about the one with nothing to run from, who only wants to go.`,
+      `"So that is my answer. A world where he comes back on Thursday. I don't promise them joy. I promise somebody in the other chair."`,
+      { if: flag("knows_coat"), text: `He nods at your sleeve. "There's a man in Harrow who sells buttons. That is his coat. I could have him home for supper."` },
+      `You ask what a promise is worth if it can't be broken. "I hear that a good deal," he says. "Generally from people with their coats on."`,
+      `You ask about the man who shouldn't come back, the one with the fists. "He swore to cherish her. He'd find that he had to."`,
+      `So you ask about the one with nothing to run from, who only wants to go.`,
       `The lamp needs trimming. He trims it. "It would pass," he says. "The wanting would."`,
-      { if: ECLIPSE, text: `Under the window people go by on the road with their eyes open, asleep.` },
+      { if: all(ECLIPSE, not(flag("knows_coat"))), text: `Under the window people go by on the road with their eyes open, asleep.` },
     ],
     choices: [
+      {
+        id: "buttons", label: "\"He'd come home. She would see his face.\"", if: flag("knows_coat"), once: true, approach: "honest",
+        check: { skill: "insight", dc: 15, tags: ["truth", "mind"], adv: any(flag("tamsin_knows"), flag("vaelor_laughed")) },
+        success: {
+          text: `"He'd sit down and eat," you say, "and look at the door, and Tamsin would see him look. She sees everything." Vaelor's hand is flat on the table. "He would stop looking," he says. "In time." "Yes," you say. "And she'd see him stop."`,
+          do: [flag("fin_wanting"), { xp: 60 }], goto: "finale.left",
+        },
+        fail: { text: `"She has been waiting nine years," says Vaelor. "You may go down and tell her what you've turned down on her behalf." You can't, quite, think how you'd begin.`, goto: "finale.left" },
+      },
+      {
+        id: "girl", label: "\"There's a girl at your gate who can't sit down.\"", if: WALKING, once: true, approach: "honest",
+        check: { skill: "persuasion", dc: 14, tags: ["truth", "heal"] },
+        success: {
+          text: `He goes to the window. He has been looking out all night, and hadn't thought to look down. "She said she'd look after me," you say. "Make it let go of her." "I can't," says Vaelor. "That's what it is for." It's very quiet after he has said it.`,
+          do: [flag("fin_wanting"), { xp: 60 }], goto: "finale.left",
+        },
+        fail: { text: `"She wants to be there," he says. "She was on her way before the moon was. You must know that." You do know that. It's what makes it so hard to say what is wrong with it.`, goto: "finale.left" },
+      },
       {
         id: "signature", label: "\"They had contracts at Emberfall, too.\"", if: shard("cinder", "resolved"), once: true, approach: "honest",
         check: { skill: "history", dc: 16, tags: ["truth", "lore"], adv: ISOLDE },
@@ -443,7 +533,7 @@ export default [
       },
       {
         id: "release", label: "\"I let someone go on my way here.\"", once: true, approach: "honest",
-        if: any(flag("fin_released"), flag("fin_knight"), flag("fin_giant"), flag("wren_released")),
+        if: all(LET_GO, not(WALKING)),
         check: { skill: "persuasion", dc: 14, tags: ["truth", "holy"] },
         success: {
           text: `"It took one sentence," you say. "An oathkeeper can do that, I think." "It's in the rite," he agrees. "Page two." "How many did you let go?" He is a careful man. He gets the book down and looks. "Nobody asked me," he says. Then: "I ought to have told them they could ask."`,
@@ -452,7 +542,7 @@ export default [
         fail: { text: `"And were they happy, after?" he asks. He wants to know. You tell him the truth, which is that you didn't stay to see. "No," he says. "One doesn't."`, goto: "finale.left" },
       },
       {
-        id: "bell", label: "\"Call one of your knights and ask it.\"", once: true, approach: "honest",
+        id: "bell", label: "\"Call one of your knights and ask it.\"", if: not(all(flag("knows_coat"), any(LET_GO, WALKING), shard("cinder", "resolved"))), once: true, approach: "honest",
         check: { skill: "insight", dc: 17, tags: ["mind", "truth"], adv: any(flag("fin_knight"), flag("fin_giant")) },
         success: {
           text: `He rings a small bell. "Do you still want to go home?" he asks the knight, and it is some time finding the place where that was kept. "I said I'd stand there, sir," it says. "I can't find the other thing." He asks it to sit down. It has forgotten how.`,
@@ -477,14 +567,15 @@ export default [
     id: "finale.left", region: "finale", title: "The One Who Left", backdrop: "throne", mood: "sorrow", speaker: "vaelor",
     text: [
       `He collects the bowls. With his back to you he says, "You left as well. I don't say it to wound."`,
-      `He runs the tap. "The lullabies were me. Six winters. I read to you by day, so that you'd have words. The singing wasn't for anything."`,
-      { if: not(flag("hollow_read_making")), text: `You had wondered.` },
+      { if: flag("asked_lullabies"), text: `So you ask about the lullabies, in person.` },
+      `He pours out the hot water. "The lullabies were me. I hadn't any, so I went door to door for them. I read to you by day, so you'd have words. The singing wasn't for anything."`,
+      { if: not(any(flag("hollow_read_making"), flag("asked_lullabies"))), text: `You had wondered.` },
       { if: flag("hollow_read_making"), text: `You knew that. It's different, hearing it.` },
-      `"Then I asked you for one word, and you asked me why, and I pressed harder. I think about that. There was a noise like a plate going, and nobody on the table." He is washing a spoon that's already clean. "You might have said goodbye."`,
+      `"Then I asked you for one word, and you asked me why, and I pressed harder. I think about that. There was a noise like a plate going, and nobody on the table. You might have said goodbye."`,
       { if: flag("hollow_wrote_page"), text: `"You put a full stop on my sentence," he adds. "I'd been years trying to finish it."` },
       { if: all(flag("read_file"), not(flag("hollow_wrote_page"))), text: `Your file has the goat in it, and the pears. It doesn't say who was singing.` },
-      { if: all(not(flag("read_file")), not(shard("cinder", "bargained"))), text: `It's the only story anyone has told you about when you were small. You suppose you were small.` },
-      { if: all(not(flag("read_file")), shard("cinder", "bargained")), text: `You feel about for the part of you that minds. It's in Emberfall, keeping an oven warm.` },
+      { if: all(not(flag("read_file")), not(flag("hollow_wrote_page")), not(shard("cinder", "bargained"))), text: `Nobody has told you a story about when you were small before. You suppose you were small.` },
+      { if: all(not(flag("read_file")), not(flag("hollow_wrote_page")), shard("cinder", "bargained")), text: `You feel about for the part of you that minds. It's in Emberfall, keeping an oven warm.` },
     ],
     choices: [
       {
@@ -544,16 +635,16 @@ export default [
     choices: [
       {
         id: "lay_down", label: "Ask him to put it down", if: all(ALL_POINTS, not(flag("fin_pulled"))), once: true, approach: "honest",
-        check: { skill: "insight", dc: 17, tags: ["truth", "heal", "holy"], adv: any({ candor: 8 }, flag("fin_salt"), { shards: 3 }) },
+        check: { skill: "insight", dc: 17, tags: ["truth", "heal", "holy"], adv: any({ candor: 8 }, flag("fin_salt"), flag("fin_open"), { shards: 3 }) },
         success: {
-          text: `"You told Hanne you'd mend it," you say. "How old were you?" He doesn't answer for so long that the lamp dips. "I'm so tired," says Vaelor, as though he had read it somewhere about himself. In your chest the brand stops pulling.`,
+          text: `"It was you at the table," you say. "All that time. Counting on a plate." He doesn't answer for so long that the lamp dips. "I'm so tired," says Vaelor, as though he had read it somewhere about himself. In your chest the brand stops pulling.`,
           do: [flag("vaelor_won"), { xp: 200 }], goto: "finale.question",
         },
         fail: { text: `"Not yet," he says. He says it as a kindness. "Very nearly. Not yet."` },
       },
       {
         id: "terms", label: "Offer him terms", if: any(ANY_POINT, anyShard("bargained")), once: true, approach: "honest",
-        check: { skill: "persuasion", dc: 16, tags: ["lore", "truth", "charm"], adv: any(ALL_POINTS, anyShard("bargained")) },
+        check: { skill: "persuasion", dc: 16, tags: ["lore", "truth", "charm"], adv: any(ALL_POINTS, anyShard("bargained"), flag("fin_went_back")) },
         success: {
           text: `"Something short of forever," you say. "Something short of everyone. We could start there." He laughs, and dust comes out. "You'll want it witnessed," he says, and gets up to look for a pen. He is, you realise, enjoying himself.`,
           do: [flag("vaelor_accord"), { xp: 150 }], goto: "finale.question",
@@ -601,9 +692,13 @@ export default [
     id: "finale.fallen", region: "finale", title: "The Blanket", backdrop: "throne", mood: "calm", speaker: "vaelor",
     enter: [{ heal: "full" }],
     text: [
-      `You wake in the second chair with a blanket round you. Somebody has cleaned your weapon and set it on the table with the hilt toward you.`,
-      { if: not({ visited: "finale.duel" }), text: `"They carried you up," says Vaelor. "I hope you don't mind. I asked them to be careful of the ninth stair."` },
-      { if: { visited: "finale.duel" }, text: `"You fell, and the lamp fell," says Vaelor. "I could only catch one. I'm sorry. I did go back for you."` },
+      `You wake in the second chair with a blanket round you.`,
+      { if: not(flag("dream_4")), text: `"I'd meant there to be one the first time," says Vaelor.` },
+      { if: flag("took_blanket"), text: `"That's the other one," says Vaelor. "I hemmed two, in the end."` },
+      { if: flag("vaelor_blanket"), text: `You know it. You put it round him once, when you were both asleep. "My turn," says Vaelor.` },
+      `Somebody has cleaned your weapon and set it on the table with the hilt toward you.`,
+      { if: not({ visited: "finale.duel" }), text: `"They carried you up," he says. "I hope you don't mind. I asked them to be careful of the ninth stair."` },
+      { if: { visited: "finale.duel" }, text: `"You fell, and the lamp fell," he says. "I could only catch one. I'm sorry. I did go back for you."` },
       `He hasn't touched the brand. It would have been easy. "I'd like your yes," he says. "I've had a great deal of the other thing."`,
       `The door is open behind you. He sees you see it. "It was never locked," he says.`,
     ],
@@ -611,7 +706,7 @@ export default [
       { id: "eat", label: "Eat something. Then talk.", if: not({ visited: "finale.hinge" }), goto: "finale.table", text: `It does want something.` },
       { id: "talk", label: "\"Where were we?\"", if: { visited: "finale.hinge" }, goto: "finale.hinge", text: `"I had just asked you to come home," says Vaelor.` },
       { id: "again", label: "Pick up your weapon again", if: { visited: "finale.duel" }, approach: "force", do: [{ rest: "short" }], goto: "finale.duel", text: `"Take your time," he says, and hangs his coat up.` },
-      { id: "yes", label: "Say yes. You are very tired.", goto: "finale.everyone", text: `You say it. He doesn't cheer. He puts his hand over yours, the way you would with someone in a hospital bed.` },
+      { id: "yes", label: "Say yes. You are very tired.", goto: "finale.everyone", text: `You say it. He doesn't cheer. He puts his hand over yours, the way you would at a bedside.` },
       { id: "home", label: "Go home by the open door", goto: "hub.square", text: `He gives you a lamp for the stairs. He watches from the window until you're past the bend, and so, presumably, he sees you look back.` },
     ],
   },
@@ -622,6 +717,7 @@ export default [
       `It ends with the two of you on the floor. There's very little of him: some wire, some bones, a skull with a dent over one eye.`,
       `"Apple tree," he says, when he sees you looking. "I was six."`,
       `One hand is feeling along the boards for the second spoon. "I'd ask you to look after them," he says, "but you would only ask me why."`,
+      { if: { has: "oathkeeper_blade" }, text: `He won't take the sword back. "I only ever wore it to weddings," he says.` },
       { if: COMPANY, text: `Behind you somebody has picked up the lamp. It is still lit.` },
     ],
     choices: [
@@ -642,9 +738,10 @@ export default [
     text: [
       { if: not(shard("cinder", "claimed")), text: `The brand has fallen into step with your heart. It was always a little out. Now that it isn't, the quiet is enormous.` },
       { if: shard("cinder", "claimed"), text: `The brand has kept time with your heart since Emberfall, and you have been certain ever since. You aren't now. It is a great relief.` },
-      { if: ALIVE, text: `Vaelor turns up the lamp so that he can see your face. "I made you for something," he says. "I never asked. I ought to have begun with that." So he asks.` },
+      { if: ALIVE, text: `Vaelor turns up the lamp so that he can see your face. "I put this to you once before," he says, "and I phrased it as an order. I have thought about that." So he asks.` },
       { if: SLAIN, text: `There's nobody left to ask it, and it gets asked anyway. The scribe has written it at the top of a clean page and turned the book to face you.` },
       `What do you want to do with a purpose you did not choose?`,
+      { if: all(flag("fire_3"), not(shard("drowned", "claimed")), not(shard("hollow", "claimed"))), text: `You have been asked it three times already, under a table, and over two cups, and by a man with a folded order. This one is for the record.` },
       { if: shard("drowned", "claimed"), text: `Behind your breastbone somebody moves that the question be put, and is seconded.` },
       { if: all(shard("hollow", "claimed"), not(shard("drowned", "claimed"))), text: `You carry the glass that knows everyone. You look yourself up in it. It shows you a table and a lamp.` },
       { if: LOOSE, text: `Below, the last loose chain has stopped moving, to listen.` },
@@ -728,7 +825,7 @@ export default [
   {
     id: "finale.rewrite", region: "finale", title: "In Your Own Words", backdrop: "throne", mood: "wonder",
     text: [
-      `You have nine hundred languages, and you write it in the one Tamsin reads, so that she can check it.`,
+      `You have hundreds of languages, and you write it in the one Tamsin reads, so that she can check it.`,
       `I will come when I can. I'll tell you when I can't. If I have to go, I will say so to your face, and I'll say why.`,
       `There was a line about forever. You crossed it out and left the crossing-out showing.`,
       { if: ALIVE, text: `Vaelor reads it twice. "There's a door in it," he says. "Yes." "What is to stop you using it?" "Nothing." He reads it a third time.` },
@@ -745,8 +842,9 @@ export default [
     enter: finish("rewritten"),
     text: [
       `The brand beats when you ask it to. Keeping your word on purpose turns out to be mostly a matter of turning up.`,
-      `The second winter, you have to go. You tell Mira so, to her face, and why, and she hears you out with her arms folded. It would have been much easier to slip away at night. When you come back in April there's a coat on your hook, and it has been mended.`,
-      { if: TAMSIN, text: `Tamsin keeps a copy in her boot and quotes it at you. Clause two, usually.` },
+      `The second winter, you have to go. You tell Mira so, to her face, and why, and she hears you out with her arms folded. It would have been much easier to slip away at night. When you come back in April nobody has hung anything on your hook.`,
+      { if: all(TAMSIN, not(NO_MORNING)), text: `Tamsin keeps a copy in her boot and quotes it at you. Clause two, usually.` },
+      { if: NO_MORNING, text: `Tamsin tells you about the morning she found you. She does the stick. You ask for it most weeks.` },
       { if: ISOLDE, text: `Isolde has it printed on the back of every contract in Emberfall.` },
       { if: shard("hollow", "destroyed"), text: `The Archivist, who has a face now and forgets things, has asked you for a copy four times.` },
       { if: all(any({ approval: ["archivist", 5] }, shard("hollow", "bargained")), not(shard("hollow", "destroyed"))), text: `The Archivist has filed it under Unfinished, which you're told is the good shelf.` },
@@ -820,7 +918,7 @@ export default [
     enter: finish("rest"),
     text: [
       `He goes a little before dawn, halfway through a sentence. The knights line the stairs. One of them is crying, and is very interested to find that out.`,
-      `You bury the coat beside Hanne and leave a bag of salt on the stone. You feel foolish, and you leave it there.`,
+      `You bury his coat beside Hanne and leave a bag of salt on the stone. You feel foolish, and you leave it there.`,
       { if: any({ companion: "oren" }, flag("oren_prays")), text: `Oren says the words, after asking whether anyone would mind.` },
       { if: TAMSIN, text: `Tamsin has picked the flowers. "He was your dad, sort of," she says. You say, sort of.` },
       { if: flag("fin_lullaby"), text: `On the way home you catch yourself humming the one that isn't very good.` },
@@ -833,7 +931,7 @@ export default [
   {
     id: "finale.everyone", region: "finale", title: "The Roads at Night", backdrop: "tower", mood: "wonder",
     text: [
-      `You lift it into the red light and let go, and it goes into everyone at once, the way the smell of bread goes into a house. It doesn't hurt. People stop in doorways as though they had remembered something.`,
+      `You lift it up to the window and let go, and it goes into everyone at once, the way the smell of bread goes into a house. It doesn't hurt. People stop in doorways as though they had remembered something.`,
       `In the next valley a man who went out for something, years ago, puts down his cup and starts for home.`,
       { if: ALIVE, text: `Vaelor has both hands on the windowsill. "They're coming back," he says. "Look at the roads. Oh, look." The roads are full of lanterns. You have never seen anyone so happy.` },
       { if: SLAIN, text: `You stand at the window where he used to stand. The roads are full of lanterns, all of them coming home. He ought to have seen it. You think that, and you mean it.` },
@@ -849,8 +947,9 @@ export default [
     text: [
       `It works. You should say so, and these days you do say what you should. The foundling house has shut, for want of foundlings.`,
       `Every debt comes in on the day. Mira has no use for a ledger. She feels for it sometimes, under the counter.`,
-      { if: all(ISOLDE, not(shard("cinder", "destroyed"))), text: `There are no strikes at Emberfall. Isolde told them once that she would see the work done, and she's there before the whistle.` },
-      { if: any({ companion: "sable" }, { approval: ["sable", 10] }), text: `Sable hasn't told a lie since winter, and doesn't say very much.` },
+      { if: flag("knows_coat"), text: `The button seller came home from Harrow the first night, and you gave him back his coat. At dawn he set out for Harrow. He'd promised them as well. He does it every day.` },
+      { if: all(ISOLDE, not(shard("cinder", "destroyed")), not(flag("knows_coat"))), text: `There are no strikes at Emberfall. Isolde told them once that she would see the work done, and she's there before the whistle.` },
+      { if: all(not(flag("knows_coat")), any({ companion: "sable" }, { approval: ["sable", 10] })), text: `Sable hasn't told a lie since winter, and doesn't say very much.` },
       `Tamsin is with you. She's always with you. Most days you ask if she wouldn't rather be out with the others. "I said I'd look after you," she says. It's the same answer every time, with the same number of words in it.`,
       `At supper every chair is full.`,
     ],
@@ -893,8 +992,8 @@ export default [
       { if: all(ALIVE, not(flag("fin_lied"))), text: `Vaelor doesn't follow you down. When you look back he's at the window with the lamp held up, so you can see the bend.` },
       { if: all(ALIVE, flag("fin_lied")), text: `When you look back he's at the window. He'll be there a while. He has your word.` },
       { if: SLAIN, text: `Behind you there's no light in the window, and you find that you keep checking.` },
-      { if: not(flag("hollow_gave_hour")), text: `It's nearly morning at the crossroads. This is where you woke up. There is still a dent.` },
-      { if: flag("hollow_gave_hour"), text: `It's nearly morning at the crossroads. There is still a dent. You gave that hour to the Library and can't feel it now, so you take the dent's word for it.` },
+      { if: not(NO_MORNING), text: `It's nearly morning at the crossroads. This is where you woke up. There is still a dent.` },
+      { if: NO_MORNING, text: `It's nearly morning at the crossroads. There is still a dent. You gave that hour away and can't feel it now, so you take the dent's word for it.` },
       `The Lantern has its shutters closed. Upstairs one small lamp is burning, which will be Tamsin, who is supposed to be asleep and is waiting to hear.`,
     ],
     choices: [
@@ -906,10 +1005,13 @@ export default [
     id: "finale.road_end", region: "finale", title: "Past the Edge of the Map", backdrop: "road", mood: "calm",
     enter: finish("road"),
     text: [
-      `Four valleys on, nobody has heard of you. You mend a pump. When they ask where you're from you say you don't know, and it has stopped being sad. You watched the red moon from a hayloft. It came and went. It turns out an oath needs somebody in it.`,
+      `Four valleys on, nobody has heard of you. You mend a pump. When they ask where you're from you say you don't know, and it has stopped being sad.`,
+      { if: { visited: "finale.eclipse" }, text: `The red moon set that morning like any other. It turns out an oath needs somebody in it.` },
+      { if: not({ visited: "finale.eclipse" }), text: `You watch the red moon from a hayloft. It comes and it goes. It turns out an oath needs somebody in it.` },
       { if: flag("fin_unsaid"), text: `There's a woman in the next house who lays two places. You fix her gate. You don't stay to supper, and she watches you not staying.` },
       { if: not(flag("fin_unsaid")), text: `Tamsin writes. Four pages, mostly complaints. You read them on the step until the light goes.` },
       { if: flag("fin_lied"), text: `Eleven thousand, four hundred and thirteen. You know which one you are.` },
+      { if: all(flag("promised_return"), not(flag("fin_lied"))), text: `You told Reeve Holt you'd be back by supper. He has left the line blank.` },
       { if: { companion: "pip" }, text: `Nobody told Pip where you were going. Pip was there when you got there.` },
       `The brand still beats. You carry it the way people carry a grandfather's watch. It doesn't tell the time, but you'd notice if it stopped.`,
     ],
@@ -926,6 +1028,7 @@ export default [
       `"Only if someone picks it up."`,
       `Mira thinks about the sort of person who picks things up. "Go back and get it," says Mira. So you do.`,
       { if: ALIVE, text: `When you get in again there's a tall figure on the step behind you, carrying a soup pot. "I don't wish to intrude," says Vaelor.` },
+      { if: flag("promised_return"), text: `Reeve Holt is by the door with his hat on. You had told him supper. He says that he was just leaving.` },
       { if: SLAIN, text: `You bring it home in his soup pot. It's the only thing in the Spire with a lid.` },
     ],
     choices: [
@@ -938,13 +1041,13 @@ export default [
     id: "finale.inn_end", region: "finale", title: "Thursdays at the Lantern", backdrop: "tavern", mood: "calm",
     enter: finish("inn"),
     text: [
-      `You speak nine hundred languages, in a town with one and a half. You are a poor barman. You keep asking people why they want it.`,
+      `You know more languages than Ashveil has people, and Ashveil gets by on one and a half. You are a poor barman. You keep asking them why they want it.`,
       `The Oath is the doorstop. It takes the work seriously. That door hasn't shut since spring, and Mira has started dressing for it.`,
       { if: flag("fin_dishes"), text: `Vaelor washes. He has never broken a plate. On his fourth Thursday he asks, as if it didn't matter, where you keep the salt.` },
       { if: all(flag("hollow_scrap"), not(flag("fin_dishes"))), text: `Washing up, you try endings on the scrap in your pocket. He will burn this, and feel. Tonight's is: all right, mostly.` },
-      { if: TAMSIN, text: `Tamsin has decided that you're settled, and has moved on to looking after a goat.` },
+      { if: any(TAMSIN, NO_MORNING), text: `Tamsin has decided that you're settled, and has moved on to looking after a goat.` },
       { if: ISOLDE, text: `Isolde comes for the beer and has unionised the kitchen. There are two of you in it. You've already won Tuesdays.` },
-      { if: { approval: ["garrick", 5] }, text: `Garrick has a stool. It faces the door these days.` },
+      { if: { approval: ["garrick", 5] }, text: `Reeve Holt has a stool. He sits with his back to the door these days.` },
     ],
     choices: after(`"We're out of eggs," says Mira. So you get your coat.`),
   },

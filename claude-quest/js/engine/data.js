@@ -105,14 +105,16 @@ export const profAt = (level) => (level >= 9 ? 4 : level >= 5 ? 3 : 2);
 // Balance knobs. Everything the bots tune lives here.
 export const BAL = {
   hpBase: 6, // flat hit points every hero gets at level 1
-  up: 0.18, // enemy hp and damage gained per level the hero is ahead
-  down: 0.08, // enemy hp and damage lost per level the hero is behind
-  downFloor: 0.55,
-  bossHp: 0.68,
-  bossDmg: 1.05,
+  // What a typical hero can take and deal at levels 1 to 10. A foe is stretched or shrunk from its own level
+  // to the hero's along these curves, so a fight means the same thing whichever region comes first.
+  heroHp: [16, 23, 30, 37, 47, 56, 65, 74, 84, 95],
+  heroDmg: [7.5, 8.5, 9.6, 10.8, 14, 16, 18, 20.5, 25, 29],
+  aim: 2, // added to every foe's attack bonus: steadier, smaller hits make for fairer fights than rare huge ones
+  bossHp: 0.57,
+  bossDmg: 1.1,
   // One hero against several: each foe's share of its hp and damage, by how many stand together.
-  crowdHp: [1, 0.95, 0.7, 0.56, 0.48, 0.42, 0.38],
-  crowdDmg: [1, 1.2, 0.9, 0.72, 0.6, 0.52, 0.46],
+  crowdHp: [1, 1.12, 0.78, 0.6, 0.5, 0.44, 0.4],
+  crowdDmg: [1, 1.45, 0.92, 0.72, 0.6, 0.52, 0.46],
   vulnerable: 1.5,
 };
 

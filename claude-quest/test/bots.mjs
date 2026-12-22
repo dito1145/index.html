@@ -41,7 +41,8 @@ function worth(engine, view, act) {
   const incoming = foes.reduce((n, e) => n + (e.conditions.some((c) => c.id === "stunned") ? 0 : (e.intent && e.intent.damage) || 6) * 0.65, 0);
   const a = act.id === "strike" ? null : db.abilities.get(act.id);
   const w = h.weapon;
-  const blow = avgOf(w.dice) + h.mods[w.stat] + h.passives.damage + w.bonus;
+  const armed = w.bonus + h.passives.arm.damage;
+  const blow = avgOf(w.dice) + h.mods[w.stat] + h.passives.damage + armed;
   const myHit = blow * 0.7 * (1 + h.passives.extraAttack);
   const missing = h.maxHp - h.hp;
   const boss = foes.some((e) => e.boss);
@@ -56,7 +57,7 @@ function worth(engine, view, act) {
       if (!a) dmg = blow * (1 + h.passives.extraAttack);
       else if (a.damage) {
         const stat = a.damage.stat ? h.mods[(a.roll && a.roll.stat) || w.stat] : 0;
-        dmg = (avgOf(diceAt(a, a.damage.dice, h.level)) + stat + h.passives.damage) * (a.hits || 1);
+        dmg = (avgOf(diceAt(a, a.damage.dice, h.level)) + stat + h.passives.damage + (a.kind === "attack" ? armed : 0)) * (a.hits || 1);
       }
       const type = a ? a.damage && a.damage.type : w.type;
       if (x.immune.includes(type)) dmg = 0;
@@ -106,6 +107,10 @@ export function botTurn(engine, state, rng) {
   const quick = options.filter((o) => o.kind === "quick" && o.value > 1.5);
   const main = options.filter((o) => o.kind === "main" && o.value > 0);
   if (quick.length && view.quick > 0) return quick[0].move;
+  // The next blows are on show: guard when they could be the last.
+  const coming = view.enemies.reduce((n, e) => n + (e.alive && e.intent && !e.conditions.some((c) => c.id === "stunned") ? e.intent.damage : 0), 0);
+  const pool = view.enemies.reduce((n, e) => n + (e.alive ? e.hp : 0), 0);
+  if (view.main === 1 && coming >= h.hp && coming < h.hp * 2 && !h.conditions.some((c) => c.id === "warded") && !(main[0] && main[0].value >= pool)) return { type: "defend" };
   if (main.length && view.main > 0) return main[main.length > 1 && rng.next() < 0.1 ? 1 : 0].move;
   return { type: "end" };
 }
@@ -139,7 +144,7 @@ export function outfit(engine, state, budget) {
     const next = engine.equip({ ...state, hero: h }, id).state;
     const before = engine.derived(state.hero);
     const after = engine.derived(next.hero);
-    const score = (d) => d.ac * 1.5 + d.attack * 1.5 + avgOf(d.weapon.dice) + d.passives.damage;
+    const score = (d) => d.ac * 1.5 + d.attack * 1.5 + avgOf(d.weapon.dice) + d.weapon.bonus + d.passives.damage + d.passives.arm.damage;
     if (score(after) > score(before)) state = next;
   };
   tryOn((best("weapon", (i) => avgOf(i.dice) + 2 * (i.bonus || 0)) || {}).id);
@@ -175,6 +180,7 @@ export function fight(engine, state, enemies, rng) {
     s = r.state;
   }
   rec.over = !s.combat;
+  rec.level = s.hero.level;
   rec.win = s.scene === "won";
   rec.hp = rec.win ? s.hero.hp / s.hero.maxHp : 0;
   return rec;
@@ -187,9 +193,9 @@ const ARENA = (enemies) => [
 ];
 
 class Tally {
-  constructor() { this.n = 0; this.w = 0; this.r = 0; this.h = 0; }
-  add(x) { this.n++; this.r += x.rounds; if (x.win) { this.w++; this.h += x.hp; } }
-  get row() { return { fights: this.n, win: pct(this.w / this.n), hpLeft: pct(this.h / Math.max(1, this.w)), rounds: +(this.r / this.n).toFixed(1) }; }
+  constructor() { this.n = 0; this.w = 0; this.r = 0; this.h = 0; this.l = 0; this.f = 0; }
+  add(x) { this.n++; this.r += x.rounds; this.l += x.level || 0; this.f += x.from || 1; if (x.win) { this.w++; this.h += x.hp; } }
+  get row() { return { fights: this.n, win: pct(this.w / this.n), hpLeft: pct(this.h / Math.max(1, this.w)), rounds: +(this.r / this.n).toFixed(1), level: (this.l / this.n).toFixed(1), from: pct(this.f / this.n) }; }
 }
 const pct = (x) => Math.round(x * 100) + "%";
 const bump = (map, k, x) => { if (!map.has(k)) map.set(k, new Tally()); map.get(k).add(x); };
@@ -200,7 +206,7 @@ const table = (title, map, sort = true) => {
   const wide = Math.max(8, ...rows.map(([k]) => k.length));
   for (const [k, t] of rows) {
     const r = t.row;
-    console.log(`  ${k.padEnd(wide)}  ${String(r.fights).padStart(5)} fights  win ${r.win.padStart(4)}  hp left ${r.hpLeft.padStart(4)}  rounds ${r.rounds}`);
+    console.log(`  ${k.padEnd(wide)}  ${String(r.fights).padStart(5)} fights  win ${r.win.padStart(4)}  hp left ${r.hpLeft.padStart(4)}  rounds ${String(r.rounds).padEnd(4)}  hero level ${r.level}, starting at ${r.from}`);
   }
 };
 
@@ -283,13 +289,13 @@ export function playStory(engine, { cls, species, seed, maxSteps = 900 }) {
       if (e.t === "error") rec.errors.push(where + ": " + e.text);
       if (e.t === "scene") rec.visited.add(e.id);
       if (e.t === "death") rec.deaths++;
-      if (e.t === "combat" && e.phase === "start") current = { group: (res.state.combat ? res.state.combat.enemies : []).map((x) => x.id), scene: res.state.scene, level: s.hero.level, rounds: 1, from: s.hero.hp / s.hero.maxHp };
+      if (e.t === "combat" && e.phase === "start") current = { group: (e.enemies || []).map((k) => k.replace(/_\d+$/, "")), scene: res.state.scene, level: s.hero.level, rounds: 1, from: s.hero.hp / s.hero.maxHp };
       if (e.t === "combat" && e.phase !== "start" && current) {
         rec.fights.push({ ...current, win: e.phase === "win", fled: e.phase === "flee", hp: res.state.hero.hp / res.state.hero.maxHp, boss: current.group.some((id) => (engine.db.enemies.get(id) || {}).boss) });
         current = null;
       }
     }
-    if (res.state.combat && current) { current.rounds = res.state.combat.round; if (!current.group.length) current.group = res.state.combat.enemies.map((x) => x.id); }
+    if (res.state.combat && current) { current.rounds = res.state.combat.round; }
     s = res.state;
   };
   watch(r, "createGame");
@@ -301,7 +307,10 @@ export function playStory(engine, { cls, species, seed, maxSteps = 900 }) {
       s = takeLevels(engine, s, rng);
       continue;
     }
+    if (s.scene === "hub.market" || (s.scene === "hub.square" && s.hero.gold > 60)) s = shop(engine, s, rng);
     const view = engine.sceneView(s);
+    // Whatever is on offer must be accepted.
+    if (rec.steps % 5 === 0) for (const c of view.choices) for (const e of problems(engine.choose(s, c.id, c.boosts.length ? { boost: c.boosts[0] } : {}).events)) rec.errors.push(`offered but refused, ${s.scene}.${c.id}: ${e.text}`);
     if (!view.paragraphs.length) rec.errors.push("nothing to read in " + s.scene);
     if (!view.choices.length) { rec.stuck = s.scene; break; }
     if (view.choices[0].id === "_leave") rec.errors.push("no way out of " + s.scene);
@@ -309,7 +318,6 @@ export function playStory(engine, { cls, species, seed, maxSteps = 900 }) {
     const frac = s.hero.hp / s.hero.maxHp;
     if (frac < 0.6 && s.hero.hitDice > 0) { watch(engine.rest(s, "short"), "rest"); rec.rests++; continue; }
     if (frac < 0.45 && s.hero.hitDice === 0) { watch(engine.rest(s, "long"), "rest"); rec.rests++; continue; }
-    if (s.scene === "hub.market" || (s.scene === "hub.square" && s.hero.gold > 60)) s = shop(engine, s, rng);
     for (const { id } of s.hero.items) {
       const item = engine.db.items.get(id);
       const slot = engine.slotOf(item);
@@ -337,7 +345,7 @@ export function playStory(engine, { cls, species, seed, maxSteps = 900 }) {
 
 function better(engine, s, id) {
   const next = engine.equip(s, id).state;
-  const score = (d) => d.ac * 1.5 + d.attack * 1.5 + avgOf(d.weapon.dice) + d.passives.damage + d.passives.regen + d.passives.resist.length + d.maxHp / 6;
+  const score = (d) => d.ac * 1.5 + d.attack * 1.5 + avgOf(d.weapon.dice) + d.weapon.bonus + d.passives.damage + d.passives.arm.damage + d.passives.regen + d.passives.resist.length + d.maxHp / 6;
   return score(engine.derived(next.hero)) > score(engine.derived(s.hero)) ? next : s;
 }
 
@@ -405,7 +413,21 @@ async function story({ runs, seed, only, verbose }) {
   console.log("Unvisited scenes", scenes.map((s) => s.id).filter((id) => !visited.has(id)));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+if (process.env.NODE_TEST_CONTEXT && import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  // Under `node --test` this file is a quick smoke test: one short game for each class.
+  const { test } = await import("node:test");
+  test("bots play without errors", async () => {
+    const { engine } = await realEngine();
+    const bad = [];
+    const species = [...engine.db.species.keys()];
+    [...engine.db.classes.keys()].forEach((cls, i) => {
+      const rec = playStory(engine, { cls, species: species[i % species.length], seed: 100 + i, maxSteps: 150 });
+      if (rec.stuck && !rec.stuck.startsWith("step limit")) bad.push(`${cls}: stuck in ${rec.stuck}`);
+      bad.push(...new Set(rec.errors));
+    });
+    if (bad.length) throw new Error(bad.join("\n"));
+  });
+} else if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const arg = (name, fallback) => {
     const i = process.argv.indexOf("--" + name);
     return i < 0 ? fallback : process.argv[i + 1] === undefined || process.argv[i + 1].startsWith("--") ? true : process.argv[i + 1];

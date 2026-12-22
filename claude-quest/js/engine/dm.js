@@ -63,7 +63,7 @@ function readRuling(s, r) {
 function attempt(ctx, r) {
   const s = ctx.s;
   const h = s.hero;
-  if (s.ending) return fail(ctx, "This story has ended."), "blocked";
+  if (isDead(s)) return fail(ctx, "This story has ended."), "blocked";
   const c = s.combat;
   if (c && c.main < 1) return fail(ctx, "Main action spent."), "blocked";
 
@@ -139,7 +139,7 @@ export function applyDelta(state, delta) {
   const d = plain(delta);
   return run(state, (ctx) => {
     const s = ctx.s;
-    if (isDead(s) || s.ending) return;
+    if (isDead(s)) return;
     const tab = isObj(own(s.ai, s.scene)) ? s.ai[s.scene] : { xp: 0, gold: 0 };
 
     const xp = Math.min(whole(d.xp, 0, 60), Math.max(0, SCENE_XP - num(tab.xp)));

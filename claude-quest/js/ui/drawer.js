@@ -2,7 +2,7 @@
 import { app, engine, commit, draw, ico, sfx, buzz, toast, report, SHOP, itemOf, abilityOf, npcOf, speciesOf, classOf, shardOf, shardList, skillOf, NPCS } from "./core.js";
 import { h, pic, sheet, signed, clamp } from "./dom.js";
 import { moon } from "./glyphs.js";
-import { STATS, abilityGlyph, explainAbility, condRow, itemGlyph, itemLine, explainItem, usesText, threatWords, heroUses } from "./info.js";
+import { STATS, abilityGlyph, explainAbility, condRow, itemGlyph, itemLine, explainItem, usesText, threatWords, heroUses, vital } from "./info.js";
 import { xpNext, xpShare, face } from "./hud.js";
 import { levelUps } from "./level.js";
 
@@ -12,6 +12,8 @@ const SKILL_STAT = {
 };
 const TABS = [["self", "Self", "person"], ["pack", "Pack", "bag"], ["people", "People", "friend"], ["journal", "Journal", "book"], ["clock", "Clock", "moon"]];
 const bar = (share, cls = "") => h("span", { class: "meter " + cls, "aria-hidden": "true" }, h("i", { style: { "--v": clamp(share, 0, 1) } }));
+/** Any item with a slot can be worn, whatever its kind: the shards are keepsakes you can wear as charms. */
+const canWear = (item) => !!engine.slotOf(item);
 const sub = (text) => h("h3", { class: "sub", text });
 const empty = (text) => h("p", { class: "empty", text });
 
@@ -54,7 +56,7 @@ export function openDrawer(start = "self", onChange) {
     tab = id;
     for (const b of tabs.children) { const on = b.dataset.tab === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }
     panel.setAttribute("aria-labelledby", "d-" + id);
-    panel.replaceChildren(...[].concat(PANELS[id](repaint, box)).filter(Boolean));
+    panel.replaceChildren(...[].concat(PANELS[id](repaint, box, onChange)).filter(Boolean));
     panel.scrollTop = same ? y : 0;
   }
   show(tab);
@@ -62,7 +64,7 @@ export function openDrawer(start = "self", onChange) {
 }
 
 // ------------------------------------------------------------ Self
-function selfPanel(repaint, box) {
+function selfPanel(repaint, box, onChange) {
   const s = app.state;
   const hero = s.hero;
   const d = engine.derived(hero);
@@ -75,7 +77,7 @@ function selfPanel(repaint, box) {
       h("div", null, h("p", { class: "self-line", text: "Level " + hero.level + " " + speciesOf(hero.species).name + " " + classOf(hero.cls).name + (s.hardcore ? ", iron oath" : "") }),
         h("div", { class: "self-row" }, h("span", { text: "Health" }), bar(hero.hp / hero.maxHp, "hp"), h("b", { text: hero.hp + "/" + hero.maxHp })),
         h("div", { class: "self-row" }, h("span", { text: "Experience" }), bar(xpShare(hero), "xp"), h("b", { text: next ? hero.xp + "/" + next : "Full" })))),
-    s.pendingLevels > 0 && !s.combat ? h("button", { type: "button", class: "btn btn-main btn-wide", id: "level-now", onclick: async () => { box.close(); await levelUps(); if (app.onLevel) app.onLevel(); } }, ico("star"), "Take level " + (hero.level + 1)) : null,
+    s.pendingLevels > 0 && !s.combat ? h("button", { type: "button", class: "btn btn-main btn-wide", id: "level-now", onclick: async () => { box.close(); await levelUps(); if (onChange) onChange(); } }, ico("star"), "Take level " + (hero.level + 1)) : null,
     h("div", { class: "vitals" }, vital("Armour", d.ac), vital("To hit", signed(d.attack)), vital("Save DC", d.saveDc), vital("Hit dice", (hero.hitDice ?? 0) + "/" + hero.level)),
     h("div", { class: "stats" }, Object.keys(STATS).map((k) => h("div", { class: "stat" }, h("span", { text: STATS[k] }), h("b", { text: signed(d.mods[k]) }), h("small", { text: hero.stats[k] + ((hero.saves || []).includes(k) ? ", save " + signed((d.saves && d.saves[k]) ?? d.mods[k] + d.prof) : "") })))),
     hero.conditions.length ? sub("On you now") : null,
@@ -92,7 +94,6 @@ function selfPanel(repaint, box) {
     })),
   ];
 }
-const vital = (k, v) => h("div", { class: "vital" }, h("span", { text: k }), h("b", { text: v }));
 function abilityLine(id, use) {
   const a = abilityOf(id);
   return h("li", null, h("button", { type: "button", class: "ability-row", onclick: () => explainAbility(id) }, ico(abilityGlyph(a)),
@@ -106,7 +107,7 @@ function packPanel(repaint) {
   const hero = s.hero;
   const worn = (id) => Object.values(hero.gear || {}).includes(id);
   const rows = hero.items.map((row) => ({ ...row, item: itemOf(row.id) }));
-  const kinds = [["Worn and wielded", (r) => ["weapon", "armor", "charm"].includes(r.item.kind) || r.item.slot], ["Potions and scrolls", (r) => ["potion", "scroll"].includes(r.item.kind) && !r.item.slot], ["Everything else", (r) => ["key", "junk"].includes(r.item.kind) && !r.item.slot]];
+  const kinds = [["Worn and wielded", (r) => canWear(r.item)], ["Potions and scrolls", (r) => !canWear(r.item) && ["potion", "scroll"].includes(r.item.kind)], ["Everything else", (r) => !canWear(r.item) && !["potion", "scroll"].includes(r.item.kind)]];
   return [
     h("p", { class: "purse" }, ico("coin"), h("b", { text: hero.gold }), " gold"),
     s.scene === "hub.market" ? h("button", { type: "button", class: "btn btn-wide", onclick: () => openMarket(repaint) }, ico("scale"), "Trade at the market") : null,
@@ -118,14 +119,14 @@ function packPanel(repaint) {
   ];
 }
 function itemRow({ id, qty, item }, worn, repaint) {
-  const gear = ["weapon", "armor", "charm"].includes(item.kind) || item.slot;
+  const gear = canWear(item);
   const use = item.use && (item.use.heal || item.use.cure || item.use.ability);
   const fight = !!app.state.combat;
   return h("li", { class: "item" + (worn ? " worn" : "") },
     h("button", { type: "button", class: "item-main", onclick: () => explainItem(id) }, ico(itemGlyph(item)),
       h("span", null, h("b", { text: item.name + (qty > 1 ? " x" + qty : "") }), h("small", { text: itemLine(item) || item.text }))),
-    fight ? null : gear ? h("button", { type: "button", class: "btn btn-small", "aria-pressed": String(worn), onclick: () => { if (apply((s) => engine.equip(s, id), "equip")) repaint(); } }, worn ? "Remove" : "Equip")
-      : use ? h("button", { type: "button", class: "btn btn-small", onclick: () => { if (apply((s) => engine.useItem(s, id), "potion")) repaint(); } }, "Use") : null);
+    fight ? null : gear ? h("button", { type: "button", class: "btn btn-small", "aria-pressed": String(worn), onclick: () => { if (apply((s) => engine.equip(s, id), "item")) repaint(); } }, worn ? "Remove" : "Equip")
+      : use ? h("button", { type: "button", class: "btn btn-small", onclick: () => { if (apply((s) => engine.useItem(s, id), "heal")) repaint(); } }, "Use") : null);
 }
 
 // ------------------------------------------------------------ People
@@ -199,7 +200,7 @@ function clockPanel(repaint) {
       h("button", { type: "button", class: "btn btn-wide btn-two", id: "short-rest", "aria-disabled": hurt || spent ? null : "true", onclick: () => {
         if (!hurt && !spent) return toast("You are not tired enough to sit still.");
         if (apply((st) => engine.rest(st, "short"), "rest")) repaint();
-      } }, h("span", { text: "Take a short rest" }), h("small", { text: (s.hero.hitDice || 0) + " hit dice left. Restores short rest abilities." })),
+      } }, h("span", { text: "Take a short rest" }), h("small", { text: (s.hero.hitDice === 1 ? "1 hit die left" : (s.hero.hitDice || 0) + " hit dice left") + ". Restores short rest abilities." })),
       h("p", { class: "note", text: "Long rests need a bed. The Lantern and Last has one." })),
   ];
 }
