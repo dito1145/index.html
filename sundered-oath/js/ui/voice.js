@@ -2,14 +2,14 @@
 import { app, platform, audio, toast, ico, sfx, npcOf, NPCS } from "./core.js";
 import { h } from "./dom.js";
 
-// voice is one of Claude's four. pitch is for the phone's own single voice, and stays close to 1: further out, it sounds broken.
-const TELLER = { voice: "buttery", pitch: 1 };
-const HERO = { voice: "buttery", pitch: 1 };
-const SOMEBODY = { voice: "glassy", pitch: 0.96 };
+// Each is one of Claude's four voices. A phone's own voice reads everything itself: bending it into a cast sounded broken.
+const TELLER = { voice: "buttery" };
+const HERO = { voice: "buttery" };
+const SOMEBODY = { voice: "glassy" };
 const CAST = {
-  mira: { voice: "glassy", pitch: 0.97 }, oren: { voice: "rounded", pitch: 0.94 }, sable: { voice: "glassy", pitch: 1.03 },
-  tamsin: { voice: "airy", pitch: 1.1 }, garrick: { voice: "rounded", pitch: 0.91 }, isolde: { voice: "glassy", pitch: 0.95 },
-  wren: { voice: "airy", pitch: 1.05 }, archivist: { voice: "airy", pitch: 0.98 }, pip: { voice: "airy", pitch: 1.12 }, vaelor: { voice: "rounded", pitch: 0.9 },
+  mira: { voice: "glassy" }, oren: { voice: "rounded" }, sable: { voice: "glassy" },
+  tamsin: { voice: "airy" }, garrick: { voice: "rounded" }, isolde: { voice: "glassy" },
+  wren: { voice: "airy" }, archivist: { voice: "airy" }, pip: { voice: "airy" }, vaelor: { voice: "rounded" },
 };
 const SHORT = 26; // a tag like "says Mira." stays in the voice around it, so the reading does not stutter
 

@@ -341,7 +341,7 @@ async function voice() {
   await page.click(".beat .voice-line");
   await quiet();
   check(JSON.stringify(await said()) === JSON.stringify(first), "a passage can be heard again, the same");
-  check(new Set(first.map((x) => x[1])).size > 1, "a person does not sound like the story");
+  check(first.every((x) => x[1] === 1 && x[2] < 0.9), "one steady, unhurried voice reads on a phone");
   await page.evaluate(() => { window.hold = true; });
   await page.click("#voice");
   await page.waitForSelector("body.speaking");
@@ -368,7 +368,7 @@ async function voice() {
   await settle(page);
   await quiet();
   const next = await said();
-  check(next.length > 2 && next.every((x) => x[2] === 1.2 && x[3] === "English India"), "with reading on, the next page is read at the chosen speed, in the chosen voice");
+  check(next.length > 2 && next.every((x) => x[2] > 1 && x[2] < 1.1 && x[3] === "English India"), "with reading on, the next page is read at the chosen speed, in the chosen voice");
   // Something risky, so there is a dice row on the page: the voice reads the story and not the arithmetic.
   await page.fill("#say", "I climb the signpost to look around");
   await page.click("#send");

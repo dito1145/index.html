@@ -24,12 +24,7 @@ describe("casting a passage", () => {
     const [her, story] = cast(`"Are you dead?" The girl with the green ribbon leans over you and pokes your ear again.`, "tamsin");
     assert.notEqual(her.voice, story.voice);
     const [mira, vaelor] = [cast(`"It says lent," says Mira.`)[0], cast(`"It says lent," says Vaelor.`)[0]];
-    assert.notDeepEqual([mira.voice, mira.pitch], [vaelor.voice, vaelor.pitch]);
-  });
-  test("nobody's pitch is bent far enough to sound broken", () => {
-    for (const who of ["mira", "oren", "sable", "tamsin", "garrick", "isolde", "wren", "archivist", "pip", "vaelor", "nobody"]) {
-      for (const line of cast(`"It says lent, and I meant it to say lent."`, who)) assert.ok(line.pitch >= 0.9 && line.pitch <= 1.12, who + " " + line.pitch);
-    }
+    assert.notEqual(mira.voice, vaelor.voice);
   });
   test("one voice when that is what the player wants", () => {
     app.settings.castVoices = false;
