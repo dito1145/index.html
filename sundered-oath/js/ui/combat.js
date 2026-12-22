@@ -147,12 +147,13 @@ export function combatScreen({ opening = false } = {}) {
     const dice = diceAt(def, app.state.hero.level) || (a.id === "strike" ? (a.text.match(/\d+d\d+/) || [""])[0] : "");
     const one = living().length === 1 && a.odds ? a.odds[living()[0].key] : null;
     const type = def.damage ? DAMAGE[def.damage.type] || def.damage.type : "";
-    const paired = comboName(a.combo);
+    const ripe = (a.combo && a.combo.on) || []; // the enemies this would combo on right now
+    const paired = a.combo ? comboName(a.combo.cond) : "";
     const meta = [dice ? dice + (type ? " " + type : def.heal ? " healing" : "") : def.kind === "guard" ? "Guard" : def.kind === "buff" ? "Boon" : def.kind === "debuff" ? "Hinder" : "", one !== null && one !== undefined && one < 100 ? one + "%" : a.target === "all" ? "all enemies" : ""].filter(Boolean).join(", ");
     return card({
-      id: a.id, glyph: abilityGlyph(def), name: a.name, meta, primed: !!a.primed && a.ready, badge: a.primed ? (paired ? "Combo: " + paired : "Combo") : "", ready: a.ready, why: a.why, left: a.left, max: a.max, type: def.damage ? def.damage.type : def.kind,
+      id: a.id, glyph: abilityGlyph(def), name: a.name, meta, primed: ripe.length > 0 && a.ready, badge: ripe.length ? (paired ? "Combo: " + paired : "Combo") : "", ready: a.ready, why: a.why, left: a.left, max: a.max, type: def.damage ? def.damage.type : def.kind,
       info: () => explainAbility(a.id, a.id === "strike" ? { ...a, uses: null, damage: null, heal: null } : a),
-      run: () => begin({ type: "ability", id: a.id }, a.target, a.name, a.odds),
+      run: () => begin({ type: "ability", id: a.id }, a.target, a.name, a.odds, ripe),
     });
   }
   function itemCard(i) {
@@ -206,7 +207,9 @@ export function combatScreen({ opening = false } = {}) {
     paintFoot();
     for (const f of foeNodes.values()) {
       const p = aim && aim.odds ? aim.odds[f.now.key] : null;
-      f.odds.textContent = p !== null && p !== undefined ? p + "%" : "";
+      const ripe = !!aim && f.now.hp > 0 && aim.ripe.includes(f.now.key);
+      f.odds.textContent = (p !== null && p !== undefined ? p + "%" : "") + (ripe ? " combo" : "");
+      f.node.classList.toggle("ripe", ripe);
       f.node.classList.toggle("target", !!aim && f.now.hp > 0);
     }
     idleLine();
@@ -225,10 +228,10 @@ export function combatScreen({ opening = false } = {}) {
   }
 
   // ------------------------------------------------------------ choosing
-  function begin(action, target, name, odds) {
+  function begin(action, target, name, odds, ripe = []) {
     const alive = living();
     if (target === "enemy" && alive.length > 1) {
-      aim = { action, name, odds };
+      aim = { action, name, odds, ripe };
       sfx("tap");
       paintAll();
       announce("Choose a target for " + name);

@@ -30,7 +30,7 @@ House rules for every file
 | `js/store.js` | saves |
 | `js/art.js`, `js/audio.js` | SVG art, WebAudio sound |
 | `js/ui/*.js`, `index.html`, `styles.css`, `sw.js`, `manifest.webmanifest` | the app |
-| `test/*.test.mjs` | `node --test`, run from this folder (`node --test test/` fails on Node 22) |
+| `test/*.test.mjs` | `node --test test/*.test.mjs`, run from this folder (`node --test test/` fails on Node 22; plain `node --test` also runs the browser script `test/ui.mjs`) |
 
 ## Rules in brief (5e core, thumb-friendly)
 

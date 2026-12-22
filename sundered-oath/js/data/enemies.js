@@ -663,7 +663,7 @@ const list = [
   }),
 
   foe({
-    id: "vaelor_unbound", name: "Vaelor, Unbound", level: 10, hp: 290, ac: 15, atk: 8, dc: 16, init: 5, size: "large",
+    id: "vaelor_unbound", name: "Vaelor, Unbound", level: 10, hp: 420, ac: 15, atk: 10, dc: 18, init: 5, size: "large",
     art: "lich", tint: "#a3283c", resist: ["cold", "shadow", "mind"], vulnerable: ["radiant", "force"], immune: ["poison"],
     boss: true, xp: 660, gold: [0, 0],
     text: "The courtesy has burned off and what is under it is a man at a graveside who cannot make himself leave. He is still saying please.",

@@ -3,7 +3,7 @@
 A 5e AI Dungeon Master that runs on your computer and plays on your phone over Wi-Fi.
 Python rolls every die; four Claude agents run the story. See `CLAUDE.md` for the architecture.
 
-If you want the version that runs entirely on the phone, use `../claude-quest/`.
+If you want the version that runs entirely on the phone, use `../sundered-oath/`.
 
 ## Run it
 

@@ -274,6 +274,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     if (app.busy) return;
     app.busy = true;
     if (quiet) quiet.abort();
+    for (const old of page.querySelectorAll(".trouble")) old.remove();
     hush();
     sfx("tap");
     buzz(8);
@@ -334,6 +335,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     if (!words) return;
     app.busy = true;
     if (quiet) quiet.abort();
+    for (const old of page.querySelectorAll(".trouble")) old.remove();
     hush();
     keepDraft(words);
     list.classList.add("locked");
@@ -342,6 +344,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     const before = app.state;
     let waiting = null;
     let shownRoll = false;
+    let dice = null;
     const rollsSeen = async (evs) => {
       if (shownRoll) return;
       const rolls = (evs || []).filter((e) => e.t === "roll" && e.who === "hero");
@@ -351,7 +354,6 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     };
     try {
       if (!written) await offerLive();
-      let dice = null;
       live = new AbortController();
       const result = await playText({
         text: words, choice, written, signal: live.signal,
@@ -375,6 +377,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
       } else await present(evs, before, words, result.narrative || undefined);
       if (waiting && result.narrative && revealing) revealing.finish(); // it was already read as it streamed
     } catch (error) {
+      if (dice) await dice.catch(() => {}); // the die may still be in the air
       if (waiting) waiting.remove();
       composer.set(words);
       if (cancelled(error)) toast("Stopped. Your words are still here.");
@@ -392,8 +395,6 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
 
   /** The live DM failed: keep the words, offer the written story instead. */
   function trouble(words, message, choice) {
-    const old = page.querySelector(".trouble");
-    if (old) old.remove();
     const box = h("div", { class: "trouble", role: "alert" }, h("p", { text: message }),
       h("div", { class: "row" },
         h("button", { type: "button", class: "btn", text: "Try again", onclick: () => { box.remove(); freeText(words, choice); } }),
