@@ -15,7 +15,7 @@ import { GLYPHS } from "./glyphs.js";
 export { engine, store, platform, art, SPECIES, CLASSES, ABILITIES, ENEMIES, ITEMS, NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS, SHOP };
 
 export const DEFAULTS = {
-  liveDm: null, narrate: false, castVoices: true, voiceRate: 1, volume: 0.8, music: true, sfx: true, haptics: true,
+  liveDm: null, narrate: false, castVoices: true, voiceRate: 1, deviceVoice: "", volume: 0.8, music: true, sfx: true, haptics: true,
   fastDice: false, handRoll: true, shake: false, instantText: false,
   textSize: 1, calm: null, fightWords: false, endings: {}, lastGame: null,
 };

@@ -1,6 +1,7 @@
 // What the phone can do, behind wrappers that answer null or false when it cannot.
 //
-//   speak(text or [{ text, voice, pitch }], { voice, rate }) -> Promise<boolean>   true once it was read aloud to the end
+//   speak(text or [{ text, voice, pitch, para }], { voice, rate, device }) -> Promise<boolean>   true once it was read aloud to the end
+//   deviceVoices() -> English voices on this device, best first; onDeviceVoices(() => ...)
 //   stopSpeaking(), onSpeaking((speaking) => ...), isSpeaking(), speechTrouble() -> why the last one failed, or ""
 //   canSpeak() -> Promise<boolean>
 //   soundSlot(element, (on) => ...) -> Promise<boolean>   true where Claude draws its own sound button over the element
@@ -116,7 +117,7 @@ export function splitSpeech(text, max) {
   return pieces.filter(Boolean);
 }
 
-export async function speak(text, { voice, rate } = {}) {
+export async function speak(text, { voice, rate, device } = {}) {
   let room = MAX_SPOKEN;
   const parts = (Array.isArray(text) ? text : [{ text }]).map((part) => {
     const words = String(part?.text ?? "").slice(0, room).trim();
@@ -132,7 +133,7 @@ export async function speak(text, { voice, rate } = {}) {
     // Outside Claude nothing is awaited first: some browsers only speak straight from the tap.
     const tts = isArtifact() ? await within(capability("tts"), TTS_WAIT_MS) : null;
     if (mine !== reading) return false;
-    return tts ? await speakWithClaude(tts, parts, { voice, rate, mine }) : await speakWithBrowser(parts, { rate, mine });
+    return tts ? await speakWithClaude(tts, parts, { voice, rate, mine }) : await speakWithBrowser(parts, { rate, device, mine });
   } catch {
     return false;
   } finally {
@@ -155,25 +156,77 @@ async function speakWithClaude(tts, parts, { voice, rate, mine }) {
   }
 }
 
-async function speakWithBrowser(parts, { rate, mine }) {
+// ---- the device's own voice
+
+const FRAGMENT = 26;          // shorter than this and it stays with its neighbour: a new voice for one word sounds broken
+const tag = (lang) => String(lang || "").replace("_", "-").toLowerCase();
+const JOKES = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|espeak|compact/i;
+function goodness(voice, home) {
+  let n = 0;
+  if (tag(voice.lang) === home) n += 4;
+  if (/natural|neural|premium|enhanced|siri/i.test(voice.name)) n += 5;
+  else if (/google/i.test(voice.name)) n += 2;
+  if (voice.default) n += 2;
+  if (JOKES.test(voice.name)) n -= 9;
+  return n;
+}
+/** The English voices on this device, best guess first. Some browsers only know them a moment after they are first asked. */
+export function deviceVoices() {
+  let all = [];
+  try { all = [...(host().speechSynthesis?.getVoices?.() ?? [])]; } catch { /* none to offer */ }
+  const home = tag(host().navigator?.language);
+  const from = home.startsWith("en") ? home : "en-us";
+  return all.filter((v) => tag(v.lang).startsWith("en")).sort((x, y) => goodness(y, from) - goodness(x, from));
+}
+/** Calls back when the list of voices arrives or changes. Returns a way to stop listening. */
+export function onDeviceVoices(listener) {
+  const synth = host().speechSynthesis;
+  if (!synth?.addEventListener) return () => {};
+  synth.addEventListener("voiceschanged", listener);
+  return () => synth.removeEventListener("voiceschanged", listener);
+}
+deviceVoices(); // asking once early is what makes some browsers load them
+
+/** Joins scraps of a paragraph to the line beside them, in the voice of whoever says more. */
+export function joinScraps(parts) {
+  const out = [];
+  for (const part of parts) {
+    const last = out[out.length - 1];
+    const together = last && part.para !== undefined && last.para === part.para;
+    if (together && (last.pitch === part.pitch || Math.min(last.text.length, part.text.length) <= FRAGMENT)) {
+      if (part.text.length > last.text.length) last.pitch = part.pitch;
+      last.text += " " + part.text;
+    } else out.push({ ...part });
+  }
+  return out;
+}
+
+let queued = []; // held on purpose: some browsers drop an utterance nobody holds, and then never say it ended
+async function speakWithBrowser(parts, { rate, device, mine }) {
   const synth = host().speechSynthesis;
   const Utterance = host().SpeechSynthesisUtterance;
   if (!synth || typeof Utterance !== "function") { trouble = "unavailable"; return false; }
-  synth.cancel();
-  for (const { piece, pitch } of parts.flatMap((part) => splitSpeech(part.text, UTTERANCE_CHARS).map((piece) => ({ piece, pitch: part.pitch })))) {
-    if (mine !== reading) return false;
-    const spoken = await new Promise((resolve) => {
-      const utterance = new Utterance(piece);
-      utterance.lang = "en";
-      if (rate) utterance.rate = rate;
-      if (pitch) utterance.pitch = pitch;
-      utterance.onend = () => resolve(true);
+  if (synth.speaking || synth.pending) synth.cancel();
+  const voices = deviceVoices();
+  const voice = voices.find((v) => v.voiceURI === device) || voices[0];
+  const make = (piece, pitch) => {
+    const utterance = new Utterance(piece);
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || "en-US";
+    if (rate) utterance.rate = rate;
+    if (pitch) utterance.pitch = pitch;
+    return utterance;
+  };
+  // The whole passage is handed over at once, so there is no wait between one line and the next.
+  queued = joinScraps(parts).flatMap((part) => splitSpeech(part.text, UTTERANCE_CHARS).map((piece) => make(piece, part.pitch)));
+  const spoken = await new Promise((resolve) => {
+    queued.forEach((utterance, i) => {
+      utterance.onend = () => { if (i === queued.length - 1 || mine !== reading) resolve(true); };
       utterance.onerror = (event) => { if (mine === reading) trouble = event?.error === "not-allowed" ? "no_gesture" : "upstream_error"; resolve(false); };
-      synth.speak(utterance);
     });
-    if (!spoken) return false;
-  }
-  return mine === reading;
+    for (const utterance of [...queued]) synth.speak(utterance);
+  });
+  return spoken && mine === reading;
 }
 
 export function stopSpeaking() {

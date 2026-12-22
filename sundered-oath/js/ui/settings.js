@@ -40,6 +40,27 @@ function segments(label, options, value, onPick) {
     })));
 }
 
+/** Which of the device's voices reads. Only shown where there is a choice to make. */
+function voicePicker(s, hear) {
+  const id = "vp" + ++serial;
+  const pick = h("select", { class: "field", id });
+  const row = h("div", { class: "set-row set-voice" }, h("label", { for: id, text: "Which voice" }), pick);
+  const place = (lang) => { try { return new Intl.DisplayNames("en", { type: "region" }).of(String(lang).split(/[-_]/)[1].toUpperCase()); } catch { return ""; } };
+  const fill = () => {
+    const voices = platform.deviceVoices();
+    row.hidden = voices.length < 2;
+    pick.replaceChildren(h("option", { value: "", text: "Best guess" }), ...voices.map((v) => {
+      const where = place(v.lang);
+      return h("option", { value: v.voiceURI, text: v.name + (where && !v.name.includes(where) ? ", " + where : "") });
+    }));
+    pick.value = voices.some((v) => v.voiceURI === s.deviceVoice) ? s.deviceVoice : "";
+  };
+  fill();
+  const stop = platform.onDeviceVoices(() => (row.isConnected ? fill() : stop()));
+  pick.addEventListener("change", () => { sfx("tap"); changeSettings({ deviceVoice: pick.value }); hear(`You wake face down in the road. "Are you dead?" asks Tamsin.`); });
+  return row;
+}
+
 /** The voice controls, shared by Settings and the title's Listen sheet. sample is said when a change needs hearing. */
 export function voiceSettings(sample = "") {
   const s = app.settings;
@@ -49,6 +70,10 @@ export function voiceSettings(sample = "") {
     toggle("Read every page aloud", inArtifact() ? "In Claude's voices, or this device's own where those are missing." : "In this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) hear(sample); else hush(); }),
     toggle("A voice for each person", "The people you meet sound different from the story.", s.castVoices, (v) => { changeSettings({ castVoices: v }); hear(sample && `"Are you dead?" asks Tamsin.`); }),
     segments("Reading speed", [[0.85, "Slow"], [1, "Normal"], [1.2, "Quick"]], s.voiceRate, (v) => { changeSettings({ voiceRate: v }); hear(sample && "This is how fast I'll go."); }),
+    ...(inArtifact() ? [] : [
+      voicePicker(s, hear),
+      h("p", { class: "note", text: "This is your device's own voice. If it sounds rough, search your phone's settings for \"text to speech\". Better voices can be chosen there." }),
+    ]),
   ];
 }
 

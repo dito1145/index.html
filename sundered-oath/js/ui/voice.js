@@ -2,14 +2,14 @@
 import { app, platform, audio, toast, ico, sfx, npcOf, NPCS } from "./core.js";
 import { h } from "./dom.js";
 
-// voice is one of Claude's four; pitch is for the phone's own single voice.
+// voice is one of Claude's four. pitch is for the phone's own single voice, and stays close to 1: further out, it sounds broken.
 const TELLER = { voice: "buttery", pitch: 1 };
-const HERO = { voice: "buttery", pitch: 1.06 };
-const SOMEBODY = { voice: "glassy", pitch: 0.92 };
+const HERO = { voice: "buttery", pitch: 1 };
+const SOMEBODY = { voice: "glassy", pitch: 0.96 };
 const CAST = {
-  mira: { voice: "glassy", pitch: 0.9 }, oren: { voice: "rounded", pitch: 0.82 }, sable: { voice: "glassy", pitch: 1.04 },
-  tamsin: { voice: "airy", pitch: 1.4 }, garrick: { voice: "rounded", pitch: 0.72 }, isolde: { voice: "glassy", pitch: 0.84 },
-  wren: { voice: "airy", pitch: 1.12 }, archivist: { voice: "airy", pitch: 0.98 }, pip: { voice: "airy", pitch: 1.5 }, vaelor: { voice: "rounded", pitch: 0.65 },
+  mira: { voice: "glassy", pitch: 0.97 }, oren: { voice: "rounded", pitch: 0.94 }, sable: { voice: "glassy", pitch: 1.03 },
+  tamsin: { voice: "airy", pitch: 1.1 }, garrick: { voice: "rounded", pitch: 0.91 }, isolde: { voice: "glassy", pitch: 0.95 },
+  wren: { voice: "airy", pitch: 1.05 }, archivist: { voice: "airy", pitch: 0.98 }, pip: { voice: "airy", pitch: 1.12 }, vaelor: { voice: "rounded", pitch: 0.9 },
 };
 const SHORT = 26; // a tag like "says Mira." stays in the voice around it, so the reading does not stutter
 
@@ -19,9 +19,9 @@ const youSay = /\byou (?:say|tell|ask|answer|call|whisper|reply|admit|report|sug
 /** Splits a passage into lines, each with a voice. speaker is who the page belongs to, if anyone. */
 export function cast(text, speaker) {
   const paragraphs = String(text || "").split(/\n+/).map((p) => p.trim()).filter(Boolean);
-  if (!app.settings.castVoices) return paragraphs.map((p) => ({ text: p, ...TELLER }));
+  if (!app.settings.castVoices) return paragraphs.map((p, para) => ({ text: p, para, ...TELLER }));
   const lines = [];
-  for (const paragraph of paragraphs) {
+  for (const [para, paragraph] of paragraphs.entries()) {
     const parts = (paragraph.match(/"[^"]*"|\u201c[^\u201d]*\u201d|[^"\u201c]+|["\u201c]/g) || []).map((t) => ({ text: t, said: /^["\u201c]./.test(t) }));
     let last = null;
     parts.forEach((part, i) => {
@@ -37,7 +37,7 @@ export function cast(text, speaker) {
       if (own.length && own[own.length - 1].as === as) own[own.length - 1].text += part.text;
       else own.push({ text: part.text, as });
     });
-    for (const line of own) if (/[\p{L}\p{N}]/u.test(line.text)) lines.push({ text: line.text.trim(), ...line.as });
+    for (const line of own) if (/[\p{L}\p{N}]/u.test(line.text)) lines.push({ text: line.text.trim(), para, ...line.as });
   }
   return lines;
 }
@@ -53,11 +53,13 @@ const TROUBLE = {
   busy: "The microphone is in use. Try again when it is done.",
   no_gesture: "Tap the speaker once more to start the voice.",
 };
+const how = () => ({ rate: app.settings.voiceRate || 1, device: app.settings.deviceVoice || "" });
+
 /** Reads a passage because the player asked, whatever the settings say. */
 export async function sayAloud(text, speaker) {
   const lines = Array.isArray(text) ? text : cast(text, speaker);
   if (!lines.length) return false;
-  const done = await platform.speak(lines, { rate: app.settings.voiceRate || 1 });
+  const done = await platform.speak(lines, how());
   const why = done ? "" : platform.speechTrouble();
   if (TROUBLE[why]) toast(TROUBLE[why], { glyph: "sound" });
   else if (!done && drawn && !soundOn && why) toast("Turn the sound on with the speaker button first.", { glyph: "sound" });
@@ -68,7 +70,7 @@ export async function sayAloud(text, speaker) {
 export function narrateAloud(text, speaker) {
   const lines = Array.isArray(text) ? text : cast(text, speaker);
   if (!voiceOn() || !lines.length) return;
-  platform.speak(lines, { rate: app.settings.voiceRate || 1 }).catch(() => {});
+  platform.speak(lines, how()).catch(() => {});
 }
 
 platform.onSpeaking((on) => {
