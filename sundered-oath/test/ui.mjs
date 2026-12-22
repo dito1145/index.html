@@ -317,7 +317,8 @@ async function voice() {
     window.hold = false;
     let now = null;
     Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
-      speak(u) { window.said.push([u.text, u.pitch, u.rate]); now = u; if (!window.hold) setTimeout(() => u.onend && u.onend(), 5); },
+      getVoices: () => [["English India", "en_IN"], ["English United States", "en_US"], ["Deutsch", "de_DE"]].map(([name, lang]) => ({ name, lang, voiceURI: name })),
+      speak(u) { window.said.push([u.text, u.pitch, u.rate, u.voice && u.voice.name]); now = u; if (!window.hold) setTimeout(() => u.onend && u.onend(), 5); },
       cancel() { const u = now; now = null; if (u && u.onerror) setTimeout(() => u.onerror({ error: "canceled" }), 1); },
     } });
     window.SpeechSynthesisUtterance = function (text) { this.text = text; this.pitch = 1; this.rate = 1; };
@@ -353,6 +354,13 @@ async function voice() {
   await page.click("dialog[open] .set-row:has-text('Read every page aloud')");
   await page.click("dialog[open] .set-row label:has-text('Quick')");
   await quiet();
+  check((await said()).every((x) => x[3] === "English United States"), "the voice nearest home is the one that reads");
+  check((await page.$$("dialog[open] .set-voice option")).length === 3, "the English voices can be chosen between, and only those");
+  await page.selectOption("dialog[open] .set-voice select", "English India");
+  await quiet();
+  check((await said()).some((x) => x[3] === "English India"), "a voice is heard as it is picked");
+  await layout(page, "voice settings");
+  await shot(page, "voice-settings");
   await page.click("dialog[open] .sheet-close");
   await page.waitForSelector("dialog", { state: "detached" });
   await said();
@@ -360,7 +368,7 @@ async function voice() {
   await settle(page);
   await quiet();
   const next = await said();
-  check(next.length > 2 && next.every((x) => x[2] === 1.2), "with reading on, the next page is read at the chosen speed");
+  check(next.length > 2 && next.every((x) => x[2] === 1.2 && x[3] === "English India"), "with reading on, the next page is read at the chosen speed, in the chosen voice");
   // Something risky, so there is a dice row on the page: the voice reads the story and not the arithmetic.
   await page.fill("#say", "I climb the signpost to look around");
   await page.click("#send");

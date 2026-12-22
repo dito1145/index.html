@@ -775,7 +775,10 @@ button.chip { min-height: 44px; border-radius: 22px; }
 .set-slider input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--ember) var(--v), var(--ink-3) var(--v)); }
 .set-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--bone); border: 3px solid var(--ember); }
 .set-slider input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--bone); border: 3px solid var(--ember); }
-.set-seg { border: 0; margin: 0; padding: 6px 0; display: grid; gap: 8px; cursor: default; }
+.set-seg { border: 0; margin: 0; padding: 6px 0; display: grid; justify-content: stretch; min-width: 0; gap: 8px; cursor: default; }
+.set-voice { display: grid; justify-content: stretch; align-items: stretch; gap: 8px; cursor: default; }
+.set-voice label { font-weight: 600; }
+.set-voice select { width: 100%; min-height: 48px; background-color: var(--ink-3); color: var(--bone); }
 .set-seg legend { font-weight: 600; padding: 0; }
 .set-seg .seg { display: grid; min-width: min(100%, 270px); }
 .seg-item { display: grid; position: relative; }

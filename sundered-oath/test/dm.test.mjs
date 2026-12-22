@@ -14,7 +14,7 @@ import {
 import { ALL_LINES, LINE_COUNT, matchIntent, offlineFreeText, similarity } from "../js/dm/fallback.js";
 import { cleanChoices, cleanDelta, cleanRuling, narrateCombatEnd, playFreeText } from "../js/dm/swarm.js";
 import {
-  copyText, dictation, enableShake, haptic, isArtifact, onSpeaking, resetPlatform, speak, splitSpeech, stopSpeaking,
+  copyText, dictation, enableShake, haptic, isArtifact, onSpeaking, resetPlatform, speak, splitSpeech, stopSpeaking, deviceVoices, joinScraps,
 } from "../js/platform.js";
 
 const LONG_DASH = /[\u2012-\u2015\u2e3a\u2e3b]/;
@@ -1000,11 +1000,45 @@ describe("platform", () => {
     setGlobal("speechSynthesis", { cancel() {}, speak(u) { said.push(u.text); setTimeout(() => u.onend(), 1); } });
     assert.equal(await speak("One. ".repeat(100)), true);
     assert.ok(said.length > 1 && said.every((t) => t.length <= 220));
+    // The rest of a queue is dropped by cancel, as a browser does it.
+    said.length = 0;
+    setGlobal("speechSynthesis", { cancel() { said.length = 0; }, speak(u) { said.push(u); } });
     const going = speak("Two. ".repeat(200));
     await wait(3);
+    const waiting = [...said];
+    assert.ok(waiting.length > 1, "every line is handed over at once, so there is no gap");
     stopSpeaking();
+    assert.equal(said.length, 0);
+    waiting[0].onerror({ error: "canceled" });
     assert.equal(await going, false);
     assert.equal(splitSpeech("x".repeat(500), 200).join(""), "x".repeat(500));
+  });
+
+  test("the device's best English voice reads, unless another was picked", async () => {
+    const V = (name, lang, more) => ({ name, lang, voiceURI: name, ...more });
+    const said = [];
+    setGlobal("SpeechSynthesisUtterance", class { constructor(text) { this.text = text; } });
+    const has = (list) => setGlobal("speechSynthesis", { cancel() {}, getVoices: () => list, speak(u) { said.push(u); setTimeout(() => u.onend(), 1); } });
+    has([V("Deutsch", "de_DE", { default: true }), V("Zarvox", "en-US"), V("English India", "en_IN"), V("English United States", "en_US")]);
+    assert.deepEqual(deviceVoices().map((v) => v.name), ["English United States", "English India", "Zarvox"]);
+    await speak("Hello.");
+    await speak("Hello.", { device: "English India" });
+    await speak("Hello.", { device: "gone" });
+    assert.deepEqual(said.map((u) => u.voice.name), ["English United States", "English India", "English United States"]);
+    has([]);
+    await speak("Hello.");
+    assert.equal(said[3].voice, undefined);
+    assert.equal(said[3].lang, "en-US");
+  });
+
+  test("a scrap of speech stays with the line beside it", () => {
+    const joined = joinScraps([
+      { text: '"New,"', pitch: 1.1, para: 0 }, { text: "she repeats, and walks all the way round you.", pitch: 1, para: 0 },
+      { text: '"Tamsin Reed. I found you, so you\'re mine till somebody older notices."', pitch: 1.1, para: 1 }, { text: "She studies the horns for a good long while.", pitch: 1, para: 1 },
+      { text: "Yes.", pitch: 1, para: 2 },
+    ]);
+    assert.deepEqual(joined.map((l) => [l.para, l.pitch]), [[0, 1], [1, 1.1], [1, 1], [2, 1]]);
+    assert.equal(joined[0].text, '"New," she repeats, and walks all the way round you.');
   });
 
   test("dictation starts inside the tap", async () => {
