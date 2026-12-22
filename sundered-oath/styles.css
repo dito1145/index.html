@@ -324,6 +324,44 @@ small { font-size: .84rem; }
 .hud-gold .ico { width: 1.1rem; height: 1.1rem; color: var(--gold); }
 .hud-btn { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; filter: drop-shadow(0 1px 4px #000); }
 .hud-moon { width: 34px; height: 34px; }
+
+/* ------------------------------------------------ the map */
+.hud-map { position: absolute; z-index: 1; top: calc(var(--hud) + 2px); right: max(10px, var(--safe-r)); width: 100px; height: 100px; border-radius: 50%; transform-origin: 100% 0; transition: transform .38s cubic-bezier(.2, .8, .2, 1); filter: drop-shadow(0 3px 10px rgb(0 0 0 / .7)); }
+.map-window { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #120d17; box-shadow: inset 0 0 0 3px var(--ember), inset 0 0 22px 6px rgb(10 7 12 / .8); }
+.map-window::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--bone-2), inset 0 0 16px 5px rgb(10 7 12 / .75); }
+.board { position: relative; display: block; aspect-ratio: 23.38 / 21.5; }
+.board-ground, .board-ground svg { display: block; width: 100%; height: 100%; }
+.map-window .board { position: absolute; left: 50%; top: 50%; width: 320%; transform: translate(calc(var(--x) * -1), calc(var(--y) * -1)); transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+.hex { stroke: rgb(242 231 213 / .2); stroke-width: .06; stroke-linejoin: round; }
+.hex.dim { opacity: .4; }
+.map-window .hex.dim { opacity: .62; }
+.map-window .hex { stroke: rgb(242 231 213 / .34); }
+.hex.moor { fill: #3a3140; } .hex.road { fill: #6a5040; } .hex.town { fill: #5a3f33; } .hex.wood { fill: #2b4634; }
+.hex.water { fill: #1f5a64; } .hex.ash { fill: #6b2f24; } .hex.stone { fill: #4a4263; } .hex.paper { fill: #6a5f49; }
+.hex-place { fill: rgb(255 214 150 / .1); stroke: var(--gold); stroke-width: .1; }
+.token { position: absolute; left: var(--x); top: var(--y); width: 6.9%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; background: var(--ink-2); box-shadow: 0 0 0 1.5px var(--teal); }
+.token .pic, .token svg { display: block; width: 100%; height: 100%; }
+.token.near { box-shadow: 0 0 0 2px var(--teal-2); }
+.token-hero { width: 8.6%; z-index: 1; box-shadow: 0 0 0 2px var(--ember), 0 0 10px 2px rgb(255 127 67 / .75); }
+.map-window .token-hero { left: 50%; top: 50%; width: 28%; }
+.map-moon { position: absolute; left: -5px; bottom: -3px; width: 40px; height: 40px; border-radius: 50%; background: var(--obsidian); padding: 3px; opacity: 0; transition: opacity .25s; }
+/* Once the page is being read there is no room for it, so it docks where the moon was and carries the moon on its rim. */
+.reading .hud-map, .keyboard .hud-map { transform: translateY(calc(-54px)) scale(.48); }
+.reading .map-moon, .keyboard .map-moon { opacity: 1; }
+.reading #open-threat, .keyboard #open-threat { visibility: hidden; }
+.sheet-map .board { width: 100%; border-radius: 14px; overflow: hidden; background: #120d17; cursor: pointer; }
+.land { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); font: 700 .92rem/1.1 var(--serif); white-space: nowrap; color: var(--bone); text-shadow: 0 0 5px #000, 0 0 5px #000, 0 1px 2px #000; pointer-events: none; }
+.map-places { margin: 12px 0 0; }
+.map-place { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.map-place.here { background: var(--ink-3); border-radius: 10px; border-color: transparent; }
+.map-place.picked { border-radius: 10px; box-shadow: 0 0 0 2px var(--ember); }
+.map-text { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.map-text small { color: var(--bone-3); line-height: 1.35; }
+.map-places { padding: 2px; }
+.map-late { display: flex; align-items: center; gap: 14px; margin: 16px 0 12px; }
+.map-late-moon { flex: none; width: 44px; height: 44px; }
+.map-late p { display: grid; gap: 1px; }
+.map-late small { color: var(--bone-3); }
 .bump { animation: bump .5s; }
 @keyframes bump { 35% { transform: scale(1.28); } }
 
@@ -845,12 +883,20 @@ button.chip { min-height: 44px; border-radius: 22px; }
   .boosts { padding-inline-start: 14px; }
 }
 @media (max-height: 700px) {
+  .hud-map { width: 92px; height: 92px; }
+  .reading .hud-map, .keyboard .hud-map { transform: translateY(-54px) scale(.52); }
   :root { --stage-h: clamp(170px, 30vh, 210px); }
   .arena { min-height: 158px; }
   .fight-line { min-height: 48px; padding-block: 3px; font-size: .95rem; }
   .fight-line .tell { -webkit-line-clamp: 2; }
   .tray { min-height: 128px; }
   .card-main { min-height: 60px; }
+}
+/* Too short for the map to hang free of the title, so it stays docked. */
+@media (max-height: 610px) and (max-width: 939px) {
+  .hud-map { transform: translateY(-54px) scale(.52); }
+  .map-moon { opacity: 1; }
+  #open-threat { visibility: hidden; }
 }
 @media (max-height: 460px) {
   :root { --stage-h: calc(var(--hud) + 44px); }
@@ -873,6 +919,10 @@ button.chip { min-height: 44px; border-radius: 22px; }
   .story .stage-shade { background: linear-gradient(rgb(13 10 16 / .4), transparent 30%, transparent 55%, rgb(13 10 16 / .86)); }
   .story .hud { left: calc(100% - 580px); background: rgb(13 10 16 / .95); box-shadow: 0 1px 0 var(--line); padding-inline: 24px 14px; }
   .story .column { padding: calc(var(--hud) + 24px) 32px 28px; }
+  /* There is room for all of it here, over the picture and out of the way of the words. */
+  .story .hud-map, .story.reading .hud-map, .keyboard .story .hud-map { right: calc(100% + 20px); top: 20px; width: 150px; height: 150px; transform: none; }
+  .story .map-moon { display: none; }
+  .story #open-threat { visibility: visible; }
   .story .composer { margin-inline-start: calc(100% - 580px); padding-inline: 32px; border-inline-start: 1px solid var(--line); }
   .drawer { margin: 0 0 0 auto; height: 100%; max-height: none; width: 480px; border-radius: 0; }
   .drawer[open] { animation-name: slide-side; }

@@ -153,6 +153,8 @@ Check tags that abilities carry: fire cold lightning light stealth charm fear mi
 Species ids: wakened human elf dwarf halfling dragonborn gnome halforc tiefling goliath emberkin tidesworn thornling moonkin gearwright ravenfolk foxkin stoneborn starling hollowborn.
 Class ids: fighter barbarian rogue ranger monk paladin cleric druid bard wizard sorcerer warlock tinker oathbinder stormcaller witchblade runesmith dreamwalker beastbound chronicler.
 
+Map: `js/data/map.js` places every scene from its region and backdrop, with exceptions named by scene id. A new backdrop in a region, or a new person, needs a line there. `test/map.test.mjs` checks it. Nothing about the map is saved.
+
 Echo ids: lullabies law seeds weather sickbed confession drill letters asking. Flaw ids: needed why temper keeps alone praise. A vow and a flaw carry no numbers, and no scene may judge the player for either.
 
 Enemies by level band (id: level):

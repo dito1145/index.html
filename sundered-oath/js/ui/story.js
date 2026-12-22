@@ -11,6 +11,7 @@ import { openSettings, offerLive } from "./settings.js";
 import { playText, cancelled, reason, closingWords, remember } from "./dmlink.js";
 import { levelUps } from "./level.js";
 import { cast, narrateAloud, voiceButton, voiceSlot } from "./voice.js";
+import { createMinimap, openMap } from "./map.js";
 import { SCENES } from "../story/index.js";
 
 const DRAFT = "cq.draft";
@@ -25,7 +26,8 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
   let live = null; // AbortController while the live DM is working
   let quiet = null; // and while it tells the end of a fight
 
-  const hud = createHud({ onSheet: () => openDrawer("self", refresh), onMenu: () => openSettings(), voice: voiceSlot(() => passage([...page.children].filter((n) => n.classList.contains("beat")).pop()), { id: "voice", label: "Hear this page again", className: "hud-btn" }) });
+  const map = createMinimap(() => openMap(goTo));
+  const hud = createHud({ map, onSheet: () => openDrawer("self", refresh), onMenu: () => openSettings(), voice: voiceSlot(() => passage([...page.children].filter((n) => n.classList.contains("beat")).pop()), { id: "voice", label: "Hear this page again", className: "hud-btn" }) });
   const stage = h("div", { class: "stage" });
   const page = h("div", { class: "page", id: "page" });
   const list = h("div", { class: "choices", id: "choices" });
@@ -284,9 +286,10 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
   function openTravel(targets) {
     const box = sheet({
       title: "Where to?", className: "sheet-info",
-      body: h("div", { class: "choices shown-now" }, targets.map((t) => big("path", t.title, () => { box.close(); step(() => engine.travel(app.state, t.id), { said: "Go to " + t.title + "." }); }))),
+      body: h("div", { class: "choices shown-now" }, targets.map((t) => big("path", t.title, () => { box.close(); goTo(t); }))),
     });
   }
+  function goTo(target) { step(() => engine.travel(app.state, target.id), { said: "Go to " + target.title + "." }); }
 
   // ------------------------------------------------------------ taking a step
   async function step(run, { said, card } = {}) {

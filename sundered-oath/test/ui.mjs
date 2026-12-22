@@ -276,6 +276,42 @@ async function setPieces() {
     core.go(to, a || {});
   }, [patch, screen, args]);
 
+  // The map: where you are, a way to go somewhere, and never over the words.
+  await jump({ state: { scene: "hub.square", visited: { "hub.wake": 1, "hub.tamsin": 1, "hub.coat": 1, "hub.square": 1, "hub.inn": 1 } } }, "story", { restored: true });
+  await settle(page);
+  check((await page.getAttribute("#open-map", "aria-label")).includes("Ashveil Square"), "the little map knows where you are");
+  check((await page.$$(".hud-map [data-npc]")).length >= 2, "and who you have met");
+  await page.click("#open-map");
+  await layout(page, "map");
+  await shot(page, "map");
+  check(!(await page.$("dialog[open] [data-npc=vaelor]")), "and gives nobody away");
+  await page.click("dialog[open] [data-place=inn] .btn");
+  await page.waitForFunction(() => /Lantern/.test(document.querySelector("#open-map").getAttribute("aria-label")));
+  await settle(page);
+  check((await page.textContent("#scene-title")) === "The Lantern and Last", "a place on the map can be travelled to");
+  for (const [w, h] of [[390, 844], [360, 640], [320, 568], [844, 390], [768, 1024], [1024, 768]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const covered = await page.evaluate(async () => {
+      const { SCENES } = await import(new URL("./js/story/index.js", document.baseURI).href);
+      document.querySelector("#scroller").scrollTo(0, 0);
+      await new Promise((r) => setTimeout(r, 80));
+      const title = document.querySelector("#scene-title");
+      const map = document.querySelector("#open-map").getBoundingClientRect();
+      const was = title.textContent;
+      const bad = [];
+      for (const s of Object.values(SCENES)) {
+        title.textContent = s.title;
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        if ([...range.getClientRects()].some((r) => r.right > map.left + 6 && r.left < map.right && r.top + 5 < map.bottom && r.bottom > map.top)) bad.push(s.title);
+      }
+      title.textContent = was;
+      return bad;
+    });
+    check(!covered.length, "at " + w + " by " + h + " the map covers " + covered.length + " titles: " + covered.slice(0, 5).join("; "));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await jump({ state: { scene: "hub.market" }, hero: { gold: 60 } }, "story", { restored: true });
   await settle(page);
   await page.click("#open-market");
