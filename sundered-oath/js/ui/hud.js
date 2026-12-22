@@ -18,7 +18,7 @@ export function face(hero, seed, hurt = false) {
 }
 
 /** Builds the HUD. update(state) repaints only what changed. */
-export function createHud({ onSheet, onMenu, voice }) {
+export function createHud({ onSheet, onMenu, voice, map }) {
   const portrait = h("span", { class: "hud-face" });
   const badge = h("span", { class: "hud-badge", hidden: true });
   const hpText = h("b");
@@ -35,11 +35,13 @@ export function createHud({ onSheet, onMenu, voice }) {
       h("span", { class: "hud-xp", "aria-hidden": "true" }, xpFill)));
   const moonButton = h("button", { type: "button", class: "hud-btn", id: "open-threat", onclick: () => { sfx("tap"); explainThreat(); } }, moonBox);
   const purse = h("span", { class: "hud-gold" }, ico("coin"), gold);
-  const node = h("header", { class: "hud" }, who, purse, voice || null, moonButton,
-    h("button", { type: "button", class: "hud-btn", id: "open-menu", "aria-label": "Settings", onclick: () => { sfx("tap"); onMenu(); } }, ico("gear")));
+  const node = h("header", { class: "hud" }, who, purse, voice || null,
+    h("button", { type: "button", class: "hud-btn", id: "open-menu", "aria-label": "Settings", onclick: () => { sfx("tap"); onMenu(); } }, ico("gear")),
+    moonButton, map ? map.node : null);
   let key = "";
   let threat = -1;
   function update(state) {
+    if (map) map.update(state);
     const hero = state.hero;
     const nextKey = [hero.species, hero.cls, state.id, JSON.stringify(hero.look), hero.hp / hero.maxHp < 0.35].join();
     if (nextKey !== key) { key = nextKey; portrait.replaceChildren(face(hero, state.id)); }
