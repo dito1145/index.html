@@ -15,7 +15,7 @@ import { GLYPHS } from "./glyphs.js";
 export { engine, store, platform, art, SPECIES, CLASSES, ABILITIES, ENEMIES, ITEMS, NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS, SHOP };
 
 export const DEFAULTS = {
-  liveDm: null, narrate: false, volume: 0.8, music: true, sfx: true, haptics: true,
+  liveDm: null, narrate: false, castVoices: true, voiceRate: 1, volume: 0.8, music: true, sfx: true, haptics: true,
   fastDice: false, handRoll: true, shake: false, instantText: false,
   textSize: 1, calm: null, fightWords: false, endings: {}, lastGame: null,
 };
@@ -65,7 +65,7 @@ const sing = (name, ...args) => { try { if (sound) sound[name](...args); } catch
 const keep = (name) => (value) => { wanted[name] = value; sing(name, value); };
 export const audio = {
   unlock() { wanted.unlock = true; sing("unlock"); },
-  setVolume: keep("setVolume"), setMusic: keep("setMusic"), setSfx: keep("setSfx"), mood: keep("mood"),
+  setVolume: keep("setVolume"), setMusic: keep("setMusic"), setSfx: keep("setSfx"), mood: keep("mood"), voiceOver: keep("voiceOver"),
   play: (name) => sing("play", name),
   async load() {
     try { sound = (await import("../audio.js")).createAudio(); } catch (_) { return; }
@@ -76,10 +76,6 @@ export const sfx = (name) => audio.play(name);
 export function buzz(pattern) {
   if (!app.settings.haptics) return;
   try { platform.haptic(pattern); } catch (_) { /* no vibration here */ }
-}
-export function narrateAloud(text) {
-  if (!app.settings.narrate || !text) return;
-  try { platform.speak(text); } catch (_) { /* no voice here */ }
 }
 export function hush() { try { platform.stopSpeaking(); } catch (_) { /* nothing speaking */ } }
 

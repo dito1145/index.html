@@ -1,8 +1,9 @@
-// The title screen: one tap from here to playing.
+// The title screen: carry on, or begin with making somebody.
 import { inArtifact } from "./dmlink.js";
-import { app, engine, store, commit, go, resume, draw, ico, sfx, report, saved, audio } from "./core.js";
-import { h, pic, titled } from "./dom.js";
-import { openSaves, openSettings } from "./settings.js";
+import { app, engine, store, commit, go, resume, hush, draw, ico, sfx, report, saved, audio } from "./core.js";
+import { h, pic, sheet, titled } from "./dom.js";
+import { sayAloud, voiceButton } from "./voice.js";
+import { openSaves, openSettings, voiceSettings } from "./settings.js";
 import { openGallery } from "./endings.js";
 import { SCENES } from "../story/index.js";
 
@@ -11,8 +12,8 @@ export function newSeed() {
   try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch (_) { return Math.floor(Math.random() * 4294967295); }
 }
 
-export async function beginGame({ name, species, cls, hardcore }) {
-  const made = engine.createGame({ name, species, cls, hardcore: !!hardcore, seed: newSeed(), id: newId() });
+export async function beginGame(who) {
+  const made = engine.createGame({ ...who, hardcore: !!who.hardcore, seed: newSeed(), id: newId() });
   commit(made.state);
   await saved();
   go("story", { events: made.events || [], opening: true });
@@ -26,29 +27,41 @@ function wordmark() {
     h("span", { class: "wm-big wm-last", text: "Oath" }));
 }
 
+const OPENING = [
+  "A girl with a stick is about to find you lying in the road. She'll ask if you're dead, and it will be a fair question.",
+  "You'll know nine hundred languages and the boiling point of silver. You won't know who sang to you. There'll be a black stone in your chest, beating a little late.",
+  "An old and courteous voice will tell you that nobody ever has to break a promise again. He'll mean it kindly. You asked him something once, and he has been thinking about it ever since.",
+  "But that's all later. First somebody has to be there to wake up, and there's only you to see to it.",
+].join("\n");
+
+/** The voice, from the title: where you left off, or how it starts, and whether every page is read. */
+function hearStory(recap) {
+  audio.unlock();
+  const passages = [recap && { ...recap, title: "Where you left off: " + recap.title }, { title: "How it starts", text: OPENING }].filter(Boolean);
+  const box = sheet({
+    title: "Listen", className: "sheet-tall listen", onClose: hush,
+    body: [
+      ...voiceSettings(),
+      ...passages.map((p) => h("section", { class: "passage" },
+        h("h3", { class: "sub", text: p.title }),
+        voiceButton({ say: () => p, label: "Hear " + p.title, text: "Hear this", className: "voice-line" }),
+        p.text.split("\n").map((t) => h("p", { text: t })))),
+    ],
+  });
+  sayAloud(passages[0].text, passages[0].speaker);
+  return box;
+}
+
 export function titleScreen() {
   const slot = h("div", { class: "title-main" });
-  const quick = h("button", { type: "button", class: "btn btn-main btn-wide", id: "quick-start", onclick: () => start(quick) },
-    "Wake up as Kevin");
+  const begin = h("button", { type: "button", class: "btn btn-main btn-wide btn-two", id: "new-journey", onclick: () => { audio.unlock(); sfx("page"); go("create"); } },
+    h("span", { text: "Begin the journey" }), h("small", { text: "Make your hero from nothing" }));
+  let recap = null; // the page the newest save is on
   const others = h("div", { class: "title-row" },
-    h("button", { type: "button", class: "btn", id: "new-journey", text: "New journey", onclick: () => { sfx("page"); go("create"); } }),
+    h("button", { type: "button", class: "btn", id: "hear-story", onclick: () => hearStory(recap) }, ico("sound"), "Listen"),
     h("button", { type: "button", class: "btn", id: "load-game", text: "Load", onclick: () => openSaves() }),
     h("button", { type: "button", class: "btn", id: "open-settings", text: "Settings", onclick: () => openSettings() }));
-  slot.append(quick, others);
-
-  async function start(button) {
-    if (app.busy) return;
-    app.busy = true;
-    button.disabled = true;
-    try {
-      audio.unlock();
-      sfx("page");
-      await beginGame({ name: "Kevin", species: "wakened", cls: "oathbinder" });
-    } catch (error) {
-      report(error, "The game could not begin. Try again.");
-      button.disabled = false;
-    } finally { app.busy = false; }
-  }
+  slot.append(begin, others);
 
   // Offer the newest unfinished game first, once storage has answered.
   Promise.resolve().then(() => store.listSaves()).then(async (saves) => {
@@ -73,8 +86,12 @@ export function titleScreen() {
       } catch (error) { report(error, "That save would not open. Try Load to pick another."); }
       finally { app.busy = false; }
     });
-    quick.classList.remove("btn-main");
+    begin.classList.remove("btn-main");
+    begin.querySelector("span").textContent = "New journey";
     slot.prepend(cont);
+    // Ready before it is asked for: some phones only speak straight from the tap.
+    const state = await store.loadSave(last.id);
+    if (state) { const view = engine.sceneView(state); recap = { name: state.hero.name, title: view.title, text: view.paragraphs.join("\n"), speaker: view.speaker }; }
   }).catch(() => {});
 
   if (Object.keys(app.settings.endings || {}).length) {

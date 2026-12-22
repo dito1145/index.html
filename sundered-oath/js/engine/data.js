@@ -10,6 +10,8 @@ export const db = {
   npcs: new Map(),
   companions: new Map(),
   skills: new Map(),
+  echoes: new Map(),
+  flaws: new Map(),
   scenes: new Map(),
   storyQuests: new Set(),
   learnedAt: new Map(), // ability id -> the first level any class can have it
@@ -24,6 +26,8 @@ const SLOTS = {
   NPCS: "npcs",
   COMPANIONS: "companions",
   SKILLS: "skills",
+  ECHOES: "echoes",
+  FLAWS: "flaws",
   SCENES: "scenes",
 };
 

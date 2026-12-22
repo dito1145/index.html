@@ -33,7 +33,7 @@ export function endingScreen() {
   return h("section", { class: "ending" },
     pic(draw("backdrop", e.backdrop || "dawn", { threat: s.threat, seed: s.id }), "ending-art"),
     h("div", { class: "ending-page" },
-      pic(draw("portrait", { species: s.hero.species, cls: s.hero.cls, seed: s.id, expression: "calm" }), "ending-face"),
+      pic(draw("portrait", { species: s.hero.species, cls: s.hero.cls, seed: s.id, look: s.hero.look, expression: "calm" }), "ending-face"),
       h("p", { class: "ending-kicker", text: "The end" }),
       h("h1", { class: "ending-title", text: e.title || e.name || titled(s.ending), tabindex: "-1", "data-focus": true }),
       pic(crack(), "rift"),

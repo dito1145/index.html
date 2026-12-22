@@ -30,7 +30,7 @@ export function createAudio() {
   const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
   const doc = globalThis.document;
   let ctx = null, master, music, sfx, echo, hiss;
-  let volume = 0.8, musicOn = true, sfxOn = true, wanted = null, deck = null, timer = 0, napTimer = 0;
+  let bed = 0.5, volume = 0.8, musicOn = true, sfxOn = true, wanted = null, deck = null, timer = 0, napTimer = 0;
   const last = {};
 
   const hidden = () => Boolean(doc && doc.visibilityState === 'hidden');
@@ -181,7 +181,7 @@ export function createAudio() {
   // big moments push the music down for a breath
   function duck(seconds) {
     const g = music.gain, t = now();
-    g.cancelScheduledValues(t); g.setTargetAtTime(0.16, t, 0.05); g.setTargetAtTime(0.5, t + seconds, 0.5);
+    g.cancelScheduledValues(t); g.setTargetAtTime(Math.min(0.16, bed), t, 0.05); g.setTargetAtTime(bed, t + seconds, 0.5);
   }
 
   // ---------- effects ----------
@@ -234,6 +234,8 @@ export function createAudio() {
     setVolume(v) { volume = Math.min(1, Math.max(0, Number(v) || 0)); if (ctx) master.gain.setTargetAtTime(loud(volume), now(), 0.04); },
     setMusic(on) { musicOn = Boolean(on); follow(); },
     setSfx(on) { sfxOn = Boolean(on); },
+    /** While somebody is reading aloud the music sits well under the voice. */
+    voiceOver(on) { bed = on ? 0.12 : 0.5; if (ctx) { const t = now(); music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(bed, t, on ? 0.15 : 0.6); } },
     /** Crossfades to a mood. Unknown names are calm; null fades to silence. */
     mood(id) { wanted = id == null ? null : Object.hasOwn(SCORES, id) ? id : 'calm'; if (!deck || deck.id !== wanted) follow(); },
     /** Plays an effect by name. Returns false when nothing sounds. */

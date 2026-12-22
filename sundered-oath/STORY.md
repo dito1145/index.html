@@ -1,5 +1,12 @@
 # Story bible: Kevin and the Sundered Oath
 
+## The making (before the first scene)
+
+Between the table where he was made and the crossroads where he wakes there is a gap, and character creation happens in it. Nobody chose his body
+or his trade, so the player does. He takes a shape, a face, a calling, six thrown scores, one thing he knows by heart, a promise, a fault and a name.
+He forgets all of it. The promise comes back in the player's own words, and always as something overheard: Tamsin heard it, Vaelor heard it go past,
+the Library had to start a drawer for it, and in the last quiet scene Vaelor asks what became of it. No scene says whether it was kept. The player does.
+
 ## The hero
 Kevin wakes face down at the crossroads of Ashveil with no yesterday. He knows nine hundred languages, the boiling
 point of silver and the words to every lullaby, and cannot remember a single person he learned them from. An obsidian

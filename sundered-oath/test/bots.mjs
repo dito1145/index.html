@@ -158,9 +158,20 @@ export function outfit(engine, state, budget) {
   return state;
 }
 
+/** With --made: thrown scores put where they do most good, and an echo, a vow and a fault, as a player would have. */
+const MADE = process.argv.includes("--made");
+function madeBy(engine, cls, species, seed) {
+  if (!MADE) return {};
+  const usual = engine.previewHero({ cls, species }).stats;
+  const order = Object.keys(usual).sort((a, b) => usual[b] - usual[a]);
+  const totals = engine.rollScores(seed).map((t) => t.total).sort((a, b) => b - a);
+  const pick = (map, k) => [...map.keys()][(seed * 7 + k) % map.size];
+  return { scores: Object.fromEntries(order.map((k, i) => [k, totals[i]])), echo: pick(engine.db.echoes, 1), flaw: pick(engine.db.flaws, 3), vow: "I'll ask why before I say yes." };
+}
+
 export function heroAt(engine, cls, species, level, rng, seed) {
   const { XP } = engine;
-  let { state } = engine.createGame({ name: "Bot", cls, species, seed });
+  let { state } = engine.createGame({ name: "Bot", cls, species, seed, ...madeBy(engine, cls, species, seed) });
   state.combat = null;
   state.pendingLevels = level - 1;
   state.hero.xp = XP[level - 1];
@@ -285,7 +296,7 @@ async function arena({ runs, seed, only }) {
 export function playStory(engine, { cls, species, seed, maxSteps = 900 }) {
   const rng = makeRng(seed);
   const rec = { cls, species, steps: 0, ending: null, stuck: null, errors: [], visited: new Set(), fights: [], deaths: 0, level: 1, threat: 0, taken: new Map(), rests: 0 };
-  let r = engine.createGame({ name: "Bot", cls, species, seed });
+  let r = engine.createGame({ name: "Bot", cls, species, seed, ...madeBy(engine, cls, species, seed) });
   let s = r.state;
   let current = null;
   const watch = (res, where) => {

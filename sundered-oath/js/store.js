@@ -223,6 +223,7 @@ const summary = (state) => ({
   name: state.hero.name,
   species: state.hero.species,
   cls: state.hero.cls,
+  ...(isObject(state.hero.look) ? { look: state.hero.look } : {}),
   level: state.hero.level,
   scene: state.scene,
   turn: state.turn,

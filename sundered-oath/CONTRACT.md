@@ -88,14 +88,14 @@ Enemy: `{id, name, text, level, hp, ac, atk, dc, init, size:"small|medium|large|
 Item: `{id, name, text, kind:"weapon|armor|charm|potion|scroll|key|junk", price, dice?, dmgType?, finesse?, ranged?, bonus?, ac?, dexCap?, passive?, use?:{heal:"2d4+2"} | {ability:"id"} | {cure:["poisoned"]}, slot?}`
 
 Condition AST (for `if`): `{flag}`, `{not:c}`, `{all:[c]}`, `{any:[c]}`, `{shard:["cinder","destroyed"]}` (or `"resolved"`), `{shards:n}` (resolved count at least n),
-`{approval:["mira",20]}` at least, `{below:["mira",-10]}`, `{level:n}`, `{cls:"id"|[ids]}`, `{species:"id"|[ids]}`, `{has:"itemId"}`, `{gold:n}`, `{threat:n}`, `{companion:"id"}`, `{candor:n}`, `{strings:n}`, `{visited:"sceneId"}`, `{tag:"fire"}` (hero knows an ability with it).
+`{approval:["mira",20]}` at least, `{below:["mira",-10]}`, `{level:n}`, `{cls:"id"|[ids]}`, `{species:"id"|[ids]}`, `{has:"itemId"}`, `{gold:n}`, `{threat:n}`, `{companion:"id"}`, `{candor:n}`, `{strings:n}`, `{visited:"sceneId"}`, `{tag:"fire"}` (hero knows an ability with it), `{vow:true}` (swore something while being made), `{flaw:"id"|[ids]}`, `{echo:"id"|[ids]}`.
 Effects: `{flag}`, `{unflag}`, `{xp:n}`, `{gold:n}`, `{item:"id", qty:1}` (negative removes), `{approval:["mira",5]}`, `{threat:n}`, `{shard:["cinder","located|destroyed|claimed|bargained"]}`,
 `{heal:"2d6"|"full"}`, `{damage:"1d6", type, text}`, `{cond:"poisoned", turns}`, `{cure:"poisoned"}`, `{quest:["questId","active|completed|failed","Title","note"]}`, `{companion:"id"}`, `{leave:"id"}`, `{candor:n}`, `{strings:n}`, `{rest:"short|long"}`, `{note:"lasting fact"}`, `{learn:"abilityId"}`, `{ending:"endingId"}`.
 
 Scene:
 ```
 { id:"cinder.gate", region:"cinder", title:"The Slag Gate", backdrop:"foundry", mood:"tense",
-  text:["Paragraph. {name} {species} {class} substitute.", {if:cond, text:"Extra paragraph."}],
+  text:["Paragraph. {name} {species} {class} {vow} substitute.", {if:cond, text:"Extra paragraph."}],
   speaker:"npcId"|undefined,
   enter:[effects],                     // every time; guard one-offs with choices or {if, do}
   first:[effects],                     // only on first visit
@@ -126,8 +126,9 @@ All functions take a state, never mutate it, and return `{state, events}`. Event
 `{t:"shard",id,status}` `{t:"quest",id,status,title}` `{t:"candor"|"strings",delta}` `{t:"companion",id,joined}` `{t:"combat",phase:"start|win|lose|flee"}`
 `{t:"turn",round}` `{t:"defeat",key,name}` `{t:"down"}` `{t:"death"}` `{t:"rest",kind}` `{t:"ending",id}` `{t:"info",text}` `{t:"error",text}`
 
-- `createHero` preview: `previewHero({name,species,cls})` -> hero object (no state).
-- `createGame({name, species, cls, seed, id, hardcore})` -> starts at `hub.wake`.
+- `createHero` preview: `previewHero({name,species,cls,scores?,echo?,vow?,flaw?,look?})` -> hero object (no state). `scores` is six whole numbers from 3 to 18 or it is ignored; `echo`, `vow`, `flaw` and `look` are only stored when given, so old saves need nothing.
+- `rollScores(seed)` -> six `{dice:[4 numbers], drop:index, total}`. A hopeless hand is thrown back.
+- `createGame({seed, id, hardcore, ...the same as previewHero})` -> starts at `hub.wake`.
 - `sceneView(state)` -> `{id,title,backdrop,mood,speaker,paragraphs:[string],choices:[{id,label,approach,check:{label,dc,mod,adv,chance}|null,boosts:[abilityId]}]}`
 - `choose(state, choiceId, {boost:abilityId}={})`
 - `combatView(state, targetKey?)` -> `{hero:{...derived ac, attack}, enemies, actions:[{id,name,text,kind,action,target,left,max,ready,why,odds,combo?:{cond,dice,consume,on:[enemyKeys],primed}}], items:[...], canFlee, companion}`
@@ -151,6 +152,8 @@ Check tags that abilities carry: fire cold lightning light stealth charm fear mi
 
 Species ids: wakened human elf dwarf halfling dragonborn gnome halforc tiefling goliath emberkin tidesworn thornling moonkin gearwright ravenfolk foxkin stoneborn starling hollowborn.
 Class ids: fighter barbarian rogue ranger monk paladin cleric druid bard wizard sorcerer warlock tinker oathbinder stormcaller witchblade runesmith dreamwalker beastbound chronicler.
+
+Echo ids: lullabies law seeds weather sickbed confession drill letters asking. Flaw ids: needed why temper keeps alone praise. A vow and a flaw carry no numbers, and no scene may judge the player for either.
 
 Enemies by level band (id: level):
 - Roads and town: ash_wolf 1, road_bandit 1, bandit_captain 2, crow_swarm 1, grave_rat 1, hedge_witch 3, oath_shade 3, brand_hunter 3, brand_hunter_elite 6, toll_ogre 4, bog_lurker 3.

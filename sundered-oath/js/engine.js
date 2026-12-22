@@ -1,5 +1,6 @@
 // The rules engine, loaded with the game's own content. See CONTRACT.md for the API.
 import { useData } from "./engine/index.js";
+import * as origins from "./data/origins.js";
 import * as species from "./data/species.js";
 import * as classes from "./data/classes.js";
 import * as abilities from "./data/abilities.js";
@@ -10,6 +11,8 @@ import * as story from "./story/index.js";
 
 useData({
   SPECIES: species.SPECIES,
+  ECHOES: origins.ECHOES,
+  FLAWS: origins.FLAWS,
   CLASSES: classes.CLASSES,
   ABILITIES: abilities.ABILITIES,
   ENEMIES: enemies.ENEMIES,

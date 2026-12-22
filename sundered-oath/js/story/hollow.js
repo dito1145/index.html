@@ -676,6 +676,13 @@ export default [
       `Counts stairs. Gets more polite when frightened. Prefers the lullaby with the goat. Dislikes pears.`,
       `You have never had a pear. You turn over.`,
       `Will say that he likes people. Was written to. Will lie awake with this, then do somebody a kindness, and check it for fingerprints. That he was meant to be kind is not evidence against the kindness. Nor is it evidence for.`,
+      { if: { vow: true }, text: `OATHS: none required of him that held. One volunteered. "{vow}" It was sworn in the dark, with nobody there. We have had to start a drawer.` },
+      { if: { flaw: "needed" }, text: `FAULT: thinks that being useful is the rent.` },
+      { if: { flaw: "why" }, text: `FAULT: can't leave a question alone. There was another line under this. It has been cut out, neatly, with a small knife.` },
+      { if: { flaw: "temper" }, text: `FAULT: slow to anger, slower to stop. We have measured the first, and would rather not be in the building for the second.` },
+      { if: { flaw: "keeps" }, text: `FAULT: keeps things. We say this with some sympathy.` },
+      { if: { flaw: "alone" }, text: `FAULT: would sooner do it alone. Has been alone, on and off, for six winters, and ought to know better.` },
+      { if: { flaw: "praise" }, text: `FAULT: looks round afterwards to see if anyone was watching. Someone always was.` },
       `Reads that line twice. You have. Below, in fresher ink: Looks up now.`
     ],
     choices: [

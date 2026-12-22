@@ -19,7 +19,7 @@ const NPC_IDS = "mira oren sable tamsin garrick isolde wren archivist pip vaelor
 // Scenes the engine itself sends the hero to.
 const ENTRIES = ["hub.wake", "hub.wake_again", "hub.infirmary", "hub.square", "finale.eclipse"];
 const PASSIVE_KEYS = "ac attack damage critRange hpPerLevel extraAttack sneak saves initiative skillAdv resist immune regen relentless lifesteal thorns healBonus firstTurn lucky".split(" ");
-const TESTS = "flag not all any shard shards approval below level cls species has gold threat companion active candor strings visited tag hardcore".split(" ");
+const TESTS = "flag not all any shard shards approval below level cls species has gold threat companion active candor strings visited tag hardcore vow flaw echo".split(" ");
 const EFFECTS = "flag unflag xp gold item approval threat shard heal damage cond cure quest companion leave candor strings rest note learn ending".split(" ");
 const EFFECT_EXTRAS = "if do else text type turns value qty".split(" ");
 const PARTS = ["hub", "cinder", "drowned", "hollow", "finale"];
@@ -45,6 +45,7 @@ let byId = {};
 let whole = false;
 before(async () => {
   await get("data/species.js", "SPECIES");
+  await get("data/origins.js", "ECHOES", "FLAWS", "VOWS");
   await get("data/classes.js", "CLASSES");
   await get("data/abilities.js", "ABILITIES");
   await get("data/enemies.js", "ENEMIES");
@@ -266,6 +267,8 @@ function checkCond(c, bad, at) {
     else if (k === "approval" || k === "below") { if (!person(v[0]) || typeof v[1] !== "number") bad.push(`${at}: ${k} ${v}`); }
     else if (k === "cls") arr(v).forEach((x) => list(D.CLASSES).some((y) => y.id === x) || bad.push(`${at}: class ${x}`));
     else if (k === "species") arr(v).forEach((x) => list(D.SPECIES).some((y) => y.id === x) || bad.push(`${at}: species ${x}`));
+    else if (k === "flaw" || k === "echo") arr(v).forEach((x) => D[k === "flaw" ? "FLAWS" : "ECHOES"].some((y) => y.id === x) || bad.push(`${at}: ${k} ${x}`));
+    else if (k === "vow") { if (v !== true) bad.push(`${at}: vow ${v}`); }
     else if (k === "has") { if (!hasKey(D.ITEMS, v)) bad.push(`${at}: has unknown item ${v}`); }
     else if (k === "companion" || k === "active") { if (!companion(v)) bad.push(`${at}: companion ${v}`); }
     else if (k === "visited") { if (whole && !byId[v]) bad.push(`${at}: visited unknown scene ${v}`); }
@@ -321,7 +324,7 @@ describe("story", () => {
       if (!arr(s.text).length) bad.push(`${s.id}: no text`);
       for (const t of arr(s.text)) if (typeof t !== "string") { checkCond(t.if, bad, s.id + " text"); if (!t.text) bad.push(`${s.id}: empty conditional text`); }
       const words = arr(s.text).map((t) => (typeof t === "string" ? t : arr(t.text).join(" "))).join(" ");
-      for (const m of words.match(/\{[^}]*\}/g) || []) if (!["{name}", "{species}", "{class}"].includes(m)) bad.push(`${s.id}: placeholder ${m}`);
+      for (const m of words.match(/\{[^}]*\}/g) || []) if (!["{name}", "{species}", "{class}", "{vow}"].includes(m)) bad.push(`${s.id}: placeholder ${m}`);
       checkEffects(s.enter, bad, s.id + " enter");
       checkEffects(s.first, bad, s.id + " first");
       if (s.combat) {
