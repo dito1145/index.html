@@ -147,13 +147,28 @@ export const NPCS = {
   },
   edda: {
     name: "Edda Lisle", role: "Widow of the lakeshore",
-    text: "Lays a place for her husband every night. He drowned at thirty and she is eighty-one. She worries that he will find her changed.",
+    text: "A hundred and nine. Married eleven days, ninety years ago, and still lays his place every night. She worries that he will find her changed.",
     look: { hair: "#eeeae0", skin: "#d6a98a", garb: "#4d4a6a", feature: "none" }
   },
   bellringer: {
     name: "Tobias Quill", role: "Bell ringer, drowned",
     text: "Followed the bell down and has been apologising for the late ringing ever since. Can tell you the hour of anything that ever happened here.",
+    look: { hair: "#7d918c", skin: "#8fb0ab", garb: "#3d4a52", feature: "fins" }
+  },
+  hob: {
+    name: "Hob Tallis", role: "Mason of Saint Orrin's, drowned",
+    text: "Started on a stair out of the lake the morning after the water came. Ninety years, nine hundred steps, and he will show you every one.",
     look: { hair: "#6f8a86", skin: "#92b3ac", garb: "#4a4438", feature: "fins" }
+  },
+  bream: {
+    name: "Tolliver Bream", role: "Lake dredger, relics and spoons",
+    text: "Sells the village back its own cutlery. Drives a hard bargain, bites every coin, and knows exactly whose spoon was whose.",
+    look: { hair: "#54483c", skin: "#c99a78", garb: "#4f6a58", feature: "none" }
+  },
+  bryn: {
+    name: "Bryn Pell", role: "Carrier of nine names, Upper Orrin",
+    text: "Rows out nightly for nine people she never met. Has a place waiting at a bakery in Ashveil and has written eleven times to say soon.",
+    look: { hair: "#a8763e", skin: "#dba986", garb: "#5a7391", feature: "none" }
   },
 
   // The Quiet Library.
@@ -166,6 +181,11 @@ export const NPCS = {
     name: "Juniper Ash", role: "Reader, eleven years",
     text: "Came in to look up one small thing. Has a camp bed between Memoir and Maps, and has not found it yet.",
     look: { hair: "#a34d5e", skin: "#8f6246", garb: "#8d8157", feature: "horns" }
+  },
+  amory: {
+    name: "Amory Tull", role: "Reader of one page",
+    text: "Kept sheep for fifty years and told his wife he would be home before the snow. Comes in every morning in case the page has changed.",
+    look: { hair: "#d9d4c8", skin: "#cf9c7d", garb: "#6d5c48", feature: "none" }
   }
 };
 

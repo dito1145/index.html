@@ -91,9 +91,9 @@ const list = [
     text: "You become a small, slow building. Itches must be scheduled. AC 18, -3 initiative."
   },
   {
-    id: "diving_mantle", name: "Diving Mantle", kind: "armor", price: 160, ac: 14, dexCap: 4,
+    id: "diving_mantle", name: "Diving Mantle", kind: "armor", price: 110, ac: 14, dexCap: 4,
     passive: { resist: ["cold"], skillAdv: ["athletics"] },
-    text: "Waxed canvas and brass, last worn by a man who went down to say goodbye. Dry inside. AC 14 plus up to 4 Dexterity. You resist cold, with advantage on Athletics."
+    text: "Waxed canvas and brass, with a hood like a lampshade. Its last owner went down to say goodbye, and said it. AC 14 plus up to 4 Dexterity. You resist cold, with advantage on Athletics."
   },
   {
     id: "slagmail", name: "Slagmail", kind: "armor", price: 190, ac: 16, dexCap: 1, passive: { resist: ["fire"], thorns: 3 },

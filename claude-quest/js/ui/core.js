@@ -9,11 +9,11 @@ import { CLASSES } from "../data/classes.js";
 import { ABILITIES } from "../data/abilities.js";
 import { ENEMIES } from "../data/enemies.js";
 import { ITEMS } from "../data/items.js";
-import { NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS } from "../data/world.js";
+import { NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS, SHOP } from "../data/world.js";
 import { h, pic, titled } from "./dom.js";
 import { GLYPHS } from "./glyphs.js";
 
-export { engine, store, platform, art, SPECIES, CLASSES, ABILITIES, ENEMIES, ITEMS, NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS };
+export { engine, store, platform, art, SPECIES, CLASSES, ABILITIES, ENEMIES, ITEMS, NPCS, COMPANIONS, SHARDS, CONDITIONS, SKILLS, SHOP };
 
 export const DEFAULTS = {
   liveDm: null, narrate: false, music: 0.5, sfx: 0.8, haptics: true,
@@ -152,6 +152,7 @@ export function screen(name, render) { screens[name] = render; }
 export function go(name, args = {}) {
   hush();
   const host = document.getElementById("screen");
+  if (app.mark) app.mark(name !== "title" && name !== "create" && app.state ? app.state.id : null);
   if (app.leave) { try { app.leave(); } catch (_) { /* leaving anyway */ } }
   app.leave = null;
   app.screen = name;

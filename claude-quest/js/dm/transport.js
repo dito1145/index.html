@@ -84,7 +84,9 @@ export function toDMError(err, signal) {
     });
   }
   if (code === "transform_error" || code === "queue_overflow") return new DMError("invalid_request");
-  return new DMError("upstream_error", { partial: textOrNull(err?.text) });
+  const failure = new DMError("upstream_error", { partial: textOrNull(err?.text) });
+  if (err instanceof Error) failure.cause = err; // for the console, never for the player
+  return failure;
 }
 
 const textOrNull = (v) => (typeof v === "string" && v.trim() ? v : null);
@@ -103,7 +105,8 @@ export function parseLoose(text) {
   const { body, open } = scanJson(text.slice(start, start + MAX_REPLY_CHARS));
   for (const candidate of open.length ? repairs(body, open) : [body, dropCommas(body)]) {
     try {
-      return JSON.parse(candidate, reviver);
+      const value = JSON.parse(candidate, reviver);
+      if (!open.length || Object.keys(value).length) return value; // a repair that saved nothing is no repair
     } catch { /* try the next repair */ }
   }
   return undefined;

@@ -349,7 +349,7 @@ const structuredCloneish = (v) => (Array.isArray(v) ? [] : isObject(v) ? {} : v)
 // A state the engine can load, or null. Missing containers are filled in; a broken hero is refused.
 export function checkState(raw) {
   if (!isObject(raw) || raw.v !== 1) return null;
-  if (typeof raw.id !== "string" || !/^[\w.:-]{1,64}$/.test(raw.id) || !shortText(raw.scene, 80)) return null;
+  if (!shortText(raw.id, 80) || !shortText(raw.scene, 80)) return null;
   const h = raw.hero;
   if (!isObject(h) || !shortText(h.name, 60) || !shortText(h.species, 40) || !shortText(h.cls, 40)) return null;
   if (!Number.isInteger(h.level) || h.level < 1 || h.level > 10) return null;

@@ -1,7 +1,9 @@
 // The DM without a network: understands typed text well enough to roll the right dice and answer in
 // the voice of the game.
 //
-//   offlineFreeText({ state, text, engine }) -> { state, events, narrative, choices, via, outcome }
+//   offlineFreeText({ state, text, ruling, engine }) -> { state, events, narrative, choices, via, outcome }
+//       ruling: the one that came with a tapped AI choice, if any
+//       via "scripted": the text meant a written choice; its words are in the events and narrative is ""
 //   matchIntent(text, digest)                -> what the player means and how sure we are
 //
 // The live DM uses the same matcher: a confident match needs no Rules Arbiter.
@@ -19,7 +21,7 @@ const STOP = new Set(("a an the to of in on at for with and or but my your his h
 // Words that mean the same thing to a player. The first is the one compared.
 const SAME = [
   "attack hit strike stab slash shoot punch kick fight kill slay swing charge",
-  "go walk head travel visit enter follow approach leave exit return step cross climb",
+  "go walk head travel visit enter follow approach return step cross", "leave exit",
   "ask question enquire inquire", "talk speak chat greet converse", "tell say admit confess explain answer",
   "look examine inspect study observe watch view check", "search rummage investigate explore ransack",
   "take grab pick collect accept keep claim", "refuse decline reject deny", "break smash destroy shatter burn force ruin",
@@ -88,7 +90,7 @@ const INTENTS = [
   ["heal", /\b(?:heal|bandage|patch up|treat|tend|stitch|first aid|mend)\b/, roll("medicine", 11, "skill")],
   ["pray", /\b(?:pray|kneel|bless|ask the gods|say grace|light a candle)\b/, roll("religion", 11, "mind")],
   ["sing", /\b(?:sing|hum|whistle|play (?:a |my |the )?(?:song|tune|lute|music|harp|drum)|dance|perform|recite)\b/, roll("performance", 11, "skill")],
-  ["joke", /\b(?:joke|jest|quip|pun|make (?:\w+ )?laugh|tease)\b/, roll("performance", 12, "honest")],
+  ["joke", /\b(?:joke|jest|quip|pun|make (?:\w+ )?laugh|tease|tell (?:\w+ ){0,3}(?:joke|pun))\b/, roll("performance", 12, "honest")],
   ["comfort", /\b(?:comfort|console|hug|reassure|apologi[sz]e|thank|hold (?:his|her|their) hand|sit with)\b/, roll("insight", 10, "honest")],
   ["cast", /\b(?:cast|conjure|channel|invoke|summon|use my magic|spell)\b/, roll("arcana", 12, "mind")],
   ["pet", /\b(?:pet|stroke|scratch|feed) (?:the |a |that |my )?(?:\w+ )?(?:cat|dog|horse|fox|goat|mule|animal|bird|crow|hound|creature|pip)\b/, roll("animal", 10, "honest")],
@@ -108,7 +110,7 @@ const INTENTS = [
 const QUESTIONS = [
   ["who", /^(?:who(?:'s| is| are)|tell me about|what do i know (?:about|of))\b/],
   ["where", /^(?:where am i|what(?:'s| is) this place|where(?:'s| is) this)\b/],
-  ["options", /^(?:what (?:can|should|do) i do|what now|help|hint|where (?:can|should|do) i go|what(?:'s| is) next|options|i'm (?:stuck|lost))\b/],
+  ["options", /^(?:what (?:can|should|do) i do|what now|where (?:can|should|do) i go|what(?:'s| is) next|i'm (?:stuck|lost))\b|^(?:help|hint|options)(?: me)?[.!?]*$/],
   ["pack", /^(?:what (?:do i have|am i carrying|have i got)|inventory|check my (?:bag|pack|pockets|inventory|gear)|empty my pockets|look in my (?:bag|pack))\b/],
   ["health", /^(?:how (?:am i|hurt am i|do i feel)|check (?:my )?(?:wounds|health)|am i (?:hurt|dying|ok|okay))\b/],
 ];
@@ -122,11 +124,8 @@ const ALIASES = {
 
 const has = (text, phrase) => new RegExp(`(?:^|[^a-z])${phrase.toLowerCase().replace(/[^a-z0-9 ']/g, ".")}(?:'s|s)?(?![a-z])`).test(text);
 
-// One name each: surnames here are also common words.
-const callName = (p) => (p.name.toLowerCase().includes(p.id) ? p.id : p.words.find((w) => w !== p.id) ?? p.id);
-
 function personIn(text, here) {
-  const hits = PEOPLE.filter((p) => has(text, callName(p)) || (ALIASES[p.id] ?? []).some((a) => has(text, a)));
+  const hits = PEOPLE.filter((p) => has(text, p.call) || (ALIASES[p.id] ?? []).some((a) => has(text, a)));
   return (hits.find((p) => here.includes(p.id)) ?? hits[0])?.id ?? null;
 }
 
@@ -183,6 +182,7 @@ export function matchIntent(typed, d) {
   const here = peopleHere(d);
   const npc = personIn(text, here);
   const base = { npc, text };
+  const hurt = d.state.hero.hp < d.state.hero.maxHp;
 
   let best = null;
   for (const choice of d.choices) {
@@ -209,7 +209,7 @@ export function matchIntent(typed, d) {
   if (/\?\s*$/.test(typed)) doubt += 0.2;
   const sure = (n) => Math.max(0.1, Math.round((n - doubt) * 100) / 100);
 
-  const verbs = INTENTS
+  const verbs = INTENTS // a stable sort keeps the listed order for ties
     .map(([intent, pattern, ruling]) => ({ intent, ruling, at: text.search(pattern) }))
     .filter((v) => v.at >= 0)
     .sort((a, b) => a.at - b.at);
@@ -237,10 +237,15 @@ export function matchIntent(typed, d) {
     if (travel && (intentIs("go") || (!lead && words.length <= 4))) {
       return { ...base, intent: "travel", travel, confidence: sure(0.95), ruling: tune(null, d) };
     }
-    if (ability && (intentIs("cast") || /\b(?:use|with|cast)\b/.test(text) || words.length <= 4)) {
+    // Healing and boons simply work. Anything else thrown about in company takes some control.
+    const mending = intentIs("heal") && hurt && !npc ? ability ?? d.abilities.find((a) => a.kind === "heal" && a.left > 0) : null;
+    const cast = mending ?? (ability && (intentIs("cast") || /\b(?:use|with|cast)\b/.test(text) || words.length <= 4) ? ability : null);
+    if (cast) {
+      const spend = { ability: cast.id };
+      const gentle = cast.kind === "heal" ? hurt : ["buff", "guard"].includes(cast.kind);
       return {
-        ...base, intent: "cast", ability, confidence: sure(0.9),
-        ruling: tune(roll("arcana", 12, "mind", { spend: { ability: ability.id } }), d),
+        ...base, intent: "cast", ability: cast, confidence: sure(0.9),
+        ruling: gentle ? { ...tune(null, d), spend } : tune(roll("arcana", 12, "mind", { spend }), d),
       };
     }
   }
@@ -262,8 +267,6 @@ export function matchIntent(typed, d) {
 }
 
 // ---------------------------------------------------------------- doing it
-
-export const succeeded = (outcome) => outcome === "success";
 
 // Runs a matched intent through the engine. Never touches the state itself.
 export function perform(state, m, engine) {
@@ -303,9 +306,17 @@ function pick(pool, slots, recent, seed) {
   const order = usable.map((_, i) => usable[(start + i) % usable.length]);
   // Everything used lately: take the one used longest ago.
   const line = order.find((l) => !recent.includes(mark(l)))
-    ?? order.reduce((a, b) => (recent.indexOf(mark(a)) <= recent.indexOf(mark(b)) ? a : b));
+    ?? order.reduce((a, b) => (recent.lastIndexOf(mark(a)) <= recent.lastIndexOf(mark(b)) ? a : b));
   recent.push(mark(line));
   return line.replace(/\{(\w+)\}/g, (_, slot) => slots[slot]);
+}
+
+// Questions about the hero or the place that need neither dice nor a DM. Null when there is no answer.
+export function plainAnswer(m, d, typed) {
+  const narrative = answer(m, d, d.state);
+  if (!narrative) return null;
+  const state = remember(d.state, { text: typed, narrative, choices: d.state.aiChoices ?? [] });
+  return { state, events: [], narrative, choices: state.aiChoices, via: "offline", outcome: "none" };
 }
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -344,12 +355,12 @@ const REWARDS = {
   lie: { xp: 5 }, threaten: { approval: -3 }, steal: { gold: 6, approval: -4 }, help: { approval: 2, free: true }, pet: { approval: 1 },
 };
 
-function reward(m, d, outcome, flags) {
+function reward(m, d, outcome, memory) {
   const prize = REWARDS[m.intent];
   if (!prize || !(outcome === "success" || (prize.free && outcome === "none"))) return null;
-  const spent = flags.typed?.scene === d.state.scene ? flags.typed.deeds : [];
+  const spent = memory.typed?.scene === d.state.scene ? memory.typed.deeds ?? [] : [];
   if (spent.includes(m.intent)) return null;
-  flags.typed = { scene: d.state.scene, deeds: [...spent, m.intent] };
+  memory.typed = { scene: d.state.scene, deeds: [...spent, m.intent] };
   const who = m.npc && peopleHere(d).includes(m.npc) ? m.npc : d.speaker;
   const delta = { xp: prize.xp ?? 0, gold: prize.gold ?? 0 };
   if (prize.approval && who) delta.approval = [{ npc: who, delta: prize.approval }];
@@ -366,20 +377,26 @@ export function remember(state, { text, narrative, choices = [], flags = {} }) {
 
 const sameWords = (a, b) => tokens(a).join(" ") === tokens(b).join(" ");
 
-export function offlineFreeText({ state, text, engine }) {
+// The ruling that came with an AI-made choice, when that is what the player tapped or typed.
+export const tappedRuling = (state, typed) =>
+  (state.aiChoices ?? []).find((c) => c?.ruling && sameWords(c.label, typed))?.ruling ?? null;
+
+export function offlineFreeText({ state, text, ruling, engine }) {
   const typed = safe(text, 400) || "look around";
   const d = digest(state, engine);
-  const tapped = (state.aiChoices ?? []).find((c) => c?.ruling && sameWords(c.label, typed));
   const m = matchIntent(typed, d);
-  if (tapped && !m.choice) Object.assign(m, { ruling: tapped.ruling, action: null, travel: null, question: false });
+  const tapped = ruling ?? tappedRuling(state, typed);
+  if (tapped) Object.assign(m, { ruling: tapped, action: null, travel: null, choice: null, question: false });
+  if (m.intent === "choice" && !m.choice) m.intent = "other";
 
-  const flags = {};
-  const recent = [...(Array.isArray(state.flags?.recent) ? state.flags.recent : [])];
+  // This module's own memory, kept in the save: { recent: line marks, typed: { scene, deeds } }.
+  const memory = { ...state.flags?.dm };
+  const recent = [...(Array.isArray(memory.recent) ? memory.recent : [])];
   const seed = `${state.turn}|${state.rng}|${typed}`;
 
   if (m.question) {
-    const direct = answer(m, d, state);
-    if (direct) return { state: remember(state, { text: typed, narrative: direct }), events: [], narrative: direct, choices: [], via: "offline", outcome: "none" };
+    const direct = plainAnswer(m, d, typed);
+    if (direct) return direct;
     m.intent = m.intent === "options" ? "wait" : "look";
   }
 
@@ -387,8 +404,7 @@ export function offlineFreeText({ state, text, engine }) {
   if (m.choice) return { state: done.state, events: done.events, narrative: "", choices: [], via: "scripted", outcome: done.outcome };
 
   let { state: next, events } = done;
-  flags.typed = state.flags?.typed;
-  const prize = reward(m, d, done.outcome, flags);
+  const prize = reward(m, d, done.outcome, memory);
   if (prize) {
     const paid = engine.applyDelta(next, prize);
     next = paid.state;
@@ -406,10 +422,10 @@ export function offlineFreeText({ state, text, engine }) {
     place: d.travel.find((t) => t.id === m.travel)?.title ?? "",
   };
   const narrative = compose(m, d, done, slots, who, recent, seed, events);
-  flags.recent = recent.slice(-RECENT);
-  if (flags.typed === undefined) delete flags.typed;
+  memory.recent = recent.slice(-RECENT);
   return {
-    state: remember(next, { text: typed, narrative, flags }), events, narrative, choices: [], via: "offline", outcome: done.outcome,
+    state: remember(next, { text: typed, narrative, flags: { dm: memory } }),
+    events, narrative, choices: [], via: "offline", outcome: done.outcome,
   };
 }
 

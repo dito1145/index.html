@@ -8,22 +8,13 @@ import { rollDice } from "./roll.js";
 import { APPROACH } from "./info.js";
 import { openDrawer, openMarket } from "./drawer.js";
 import { openSettings, offerLive } from "./settings.js";
-import { connect, goneForGood } from "./dmlink.js";
+import { playText, cancelled, reason, goneForGood } from "./dmlink.js";
 import { levelUps } from "./level.js";
-import * as offline from "../dm/fallback.js";
-import * as swarm from "../dm/swarm.js";
+import { SCENES } from "../story/index.js";
 
 const DRAFT = "cq.draft";
 const keepDraft = (text) => { try { if (text) sessionStorage.setItem(DRAFT, text); else sessionStorage.removeItem(DRAFT); } catch (_) { app.draft = text; } };
 const oldDraft = () => { try { return sessionStorage.getItem(DRAFT) || ""; } catch (_) { return app.draft || ""; } };
-
-const PHASES = {
-  intent: "Reading your intent", reading: "Reading your intent", rules: "Reading your intent", interpret: "Reading your intent",
-  roll: "Rolling", rolling: "Rolling", dice: "Rolling",
-  world: "The world reacts", react: "The world reacts", npc: "The world reacts",
-  narrate: "Telling it", narrating: "Telling it", telling: "Telling it", story: "Telling it", narrator: "Telling it",
-};
-const phaseText = (p) => { const id = typeof p === "string" ? p : (p && (p.label || p.phase || p.id)) || ""; return PHASES[id] || (/ /.test(id) ? id : PHASES.intent); };
 
 export function storyScreen({ events = [], restored = false } = {}) {
   let s = app.state;
@@ -65,13 +56,14 @@ export function storyScreen({ events = [], restored = false } = {}) {
   };
 
   /** A fresh page: what just happened, then the scene you are in now. */
-  function openPage(evs) {
+  function openPage(all) {
+    const evs = splitFight(all);
     s = app.state;
     view = engine.sceneView(s);
     node.dataset.scene = view.id;
     boost = {};
     paintStage();
-    hud.update(s);
+    hud.update(app.opening ? { ...s, hero: { ...s.hero, hp: app.opening.hp } } : s);
     page.replaceChildren();
     list.replaceChildren();
     page.classList.remove("shown");
@@ -107,6 +99,23 @@ export function storyScreen({ events = [], restored = false } = {}) {
     narrateAloud(words);
     show(box, restored);
   }
+  /** Blows traded inside a fight belong to the combat screen, which plays them when it opens. */
+  function splitFight(evs) {
+    app.opening = null;
+    const start = evs.findIndex((e) => e.t === "combat" && e.phase === "start");
+    if (start < 0) return evs;
+    const end = evs.findIndex((e, i) => i > start && e.t === "combat");
+    if (end >= 0) return [...evs.slice(0, start), ...evs.slice(end)];
+    const blows = evs.slice(start + 1);
+    let hp = app.state.hero.hp;
+    for (const e of blows) {
+      if (e.who !== "hero") continue;
+      if (e.t === "damage") hp += e.amount;
+      if (e.t === "heal") hp -= e.amount;
+    }
+    app.opening = { events: blows, hp: clamp(hp, 1, app.state.hero.maxHp) };
+    return evs.slice(0, start);
+  }
   const pop = (ul) => { for (const li of ul.children) li.setAttribute("data-pop", ""); };
 
   /** After a reload in the middle of a scene, bring back what was said since arriving. */
@@ -126,7 +135,8 @@ export function storyScreen({ events = [], restored = false } = {}) {
   }
 
   /** Something happened and we are still here: add to the page. */
-  function addBeat({ said, evs = [], text }) {
+  function addBeat({ said, evs: all = [], text }) {
+    const evs = splitFight(all);
     s = app.state;
     view = engine.sceneView(s);
     hud.update(s);
@@ -160,7 +170,7 @@ export function storyScreen({ events = [], restored = false } = {}) {
       if (revealing !== mine) return;
       revealing = null;
       paintChoices();
-      if (s.pendingLevels > 0 && !s.combat && !s.ending && !app.leveling) {
+      if (s.pendingLevels > 0 && !s.combat && !endsHere(s) && !app.leveling) {
         app.leveling = true;
         wait(isCalm() ? 0 : 500).then(levelUps).finally(() => { app.leveling = false; if (app.screen === "story") refresh(); });
       }
@@ -170,10 +180,9 @@ export function storyScreen({ events = [], restored = false } = {}) {
   // ------------------------------------------------------------ choices
   function paintChoices() {
     list.replaceChildren();
-    if (s.ending) {
-      list.append(big("star", s.ending === "death" ? "The light goes out" : "See how it ends", () => go("ending"), "the-end"));
-      composer.enable(false);
-      return;
+    if (endsHere(s)) {
+      list.append(big("star", s.ending === "death" ? "The light goes out" : "The end", () => go("ending"), "the-end", s.ending === "death" ? "" : "See what you made of it"));
+      if (s.ending === "death") { composer.enable(false); return; }
     }
     if (s.combat) {
       const foes = s.combat.enemies.filter((e) => e.hp > 0).map((e) => e.name);
@@ -339,25 +348,16 @@ export function storyScreen({ events = [], restored = false } = {}) {
     };
     try {
       await offerLive();
-      const transport = app.settings.liveDm ? app.transport || await connect() : null;
-      let result;
       let dice = null;
-      if (transport) {
-        waiting = thinking(words);
-        live = new AbortController();
-        result = await swarm.playFreeText({
-          state: before, text: words, ruling: choice ? choice.ruling : undefined, transport, engine, signal: live.signal,
-          onPhase: (phase, data) => {
-            waiting.phase(phaseText(phase));
-            const evs = (data && data.events) || (phase && phase.events);
-            if (evs && !dice) dice = rollsSeen(evs);
-          },
-          onText: (soFar) => waiting.text(soFar),
-        });
-        if (dice) await dice;
-      } else {
-        result = await offline.offlineFreeText({ state: before, text: words, ruling: choice ? choice.ruling : undefined, engine });
-      }
+      live = new AbortController();
+      const result = await playText({
+        text: words, choice, signal: live.signal,
+        onLive: () => { waiting = thinking(words); },
+        onPhase: (label) => waiting.phase(label),
+        onText: (soFar) => waiting.text(soFar),
+        onEvents: (evs) => { dice = rollsSeen(evs); },
+      });
+      if (dice) await dice;
       commit(result.state);
       composer.clear();
       keepDraft("");
@@ -374,10 +374,10 @@ export function storyScreen({ events = [], restored = false } = {}) {
     } catch (error) {
       if (waiting) waiting.remove();
       composer.set(words);
-      if (error && (error.code === "cancelled" || error.name === "AbortError")) toast("Stopped. Your words are still here.");
+      if (cancelled(error)) toast("Stopped. Your words are still here.");
       else {
         console.warn(error);
-        trouble(words, (error && error.message && error.name === "DMError" && error.message) || "The answer did not come through.", goneForGood(error));
+        trouble(words, reason(error), goneForGood(error));
       }
     } finally {
       live = null;
@@ -406,7 +406,7 @@ export function storyScreen({ events = [], restored = false } = {}) {
 
   /** The live beat: what you said, what stage the answer is at, and the words as they arrive. */
   function thinking(words) {
-    const label = h("span", { text: PHASES.intent });
+    const label = h("span", { text: "Reading your intent" });
     const out = h("div", { class: "stream" });
     const stop = h("button", { type: "button", class: "btn btn-small btn-quiet", text: "Stop", onclick: () => { if (live) live.abort(); } });
     const beat = h("div", { class: "beat live" }, h("p", { class: "said", text: words }), h("div", { class: "phase", role: "status" }, h("i", { class: "ember", "aria-hidden": "true" }), label, stop), out);
@@ -472,6 +472,14 @@ export function storyScreen({ events = [], restored = false } = {}) {
 
   openPage(events);
   return node;
+}
+
+/** True in the scene where the current ending is told. Play may go on afterwards. */
+function endsHere(s) {
+  if (!s.ending) return false;
+  if (s.ending === "death") return true;
+  const scene = SCENES[s.scene];
+  return !!scene && JSON.stringify([scene.enter, scene.first]).includes('"ending":"' + s.ending + '"');
 }
 
 export function aboutPerson(id) {

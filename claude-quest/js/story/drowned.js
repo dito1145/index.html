@@ -17,6 +17,8 @@ const wet = { not: dry };
 const both = (...c) => ({ all: c });
 const either = (...c) => ({ any: c });
 const no = (c) => ({ not: c });
+// Experience for finding a way down, paid only the first time the town is reached.
+const firstWay = (n) => ({ if: no({ flag: "drowned_way" }), do: [{ xp: n }] });
 
 export default [
 
@@ -47,7 +49,9 @@ export default [
       // aftermath: bargained
       { if: terms, text: `LOWER ORRIN is back on the signpost in fresh paint, with a line beneath it: ONE NIGHT A YEAR. PLEASE WIPE FEET.` },
       { if: both(terms, wet), text: `The boats are drying on the grass. Far down, the green light still burns, with fewer lamps around it than there were. You can hear a chisel. From a house behind you comes the smell of somebody burning an onion, badly out of practice at evenings.` },
-      { if: both(terms, dry), text: `The town stands in its valley in the open air, with lamps in some of the windows and the curtains drawn in more. The living keep to the agreed night. The dead keep to their side, though Miss Fenn has written to the Water Board.` }
+      { if: both(terms, dry), text: `The town stands in its valley in the open air, with lamps in some of the windows and the curtains drawn in more. The living keep to the agreed night. The dead keep to their side, though Miss Fenn has written to the Water Board.` },
+      // aftermath, any: what you paid
+      { if: both(resolved, { flag: "drowned_gave_morning" }), text: `A child asks where you come from. A crossroads, you say. You say it as you would read out an address.` }
     ],
     choices: [
       { id: "jetty", label: "Go down to the jetty, where the people are", if: both(open, wet), goto: "drowned.jetty" },
@@ -56,7 +60,7 @@ export default [
       { id: "down", label: "Go back down to Saint Orrin's", if: both(open, wet, { flag: "drowned_way" }), text: `The water has got used to you. It closes over your head with hardly any remark.`, goto: "drowned.green" },
       { id: "mud", label: "Walk down through the mud to the town", if: both(open, dry), goto: "drowned.mud" },
       { id: "village", label: "Walk through the village", if: resolved, goto: "drowned.after_village" },
-      { id: "shore", label: "Go and look at what is left of the water", if: resolved, goto: "drowned.after_lake" },
+      { id: "shore", label: "Walk down to the old waterline", if: resolved, goto: "drowned.after_lake" },
       { id: "leave", label: "Take the road back to Ashveil", goto: "hub.square" }
     ]
   },
@@ -142,14 +146,15 @@ export default [
         },
         fail: { text: `The chain runs out over the boards, every link of it, for what feels like a week. All of Upper Orrin turns round. Nobody says anything. You coil it up again.`, goto: "drowned.jetty" }
       },
+      { id: "father", label: "Go and find her father", goto: "drowned.roll" },
       { id: "back", label: "Hand her the end of the rope and go", goto: "drowned.jetty" }
     ]
   },
 
   {
-    id: "drowned.edda", region: "drowned", title: "Edda Rusk", backdrop: "lake", mood: "sorrow",
+    id: "drowned.edda", region: "drowned", title: "Edda Lisle", backdrop: "lake", mood: "sorrow", speaker: "edda",
     text: [
-      `Edda Rusk is a hundred and nine, and mentions it the way other people mention rain. Her hands have set to the width of a pair of oars.`,
+      `Edda Lisle is a hundred and nine, and mentions it the way other people mention rain. Her hands have set to the width of a pair of oars.`,
       { if: no({ flag: "drowned_edda_stopped" }), text: `She has rowed out every night for ninety years to say one name. "Corin," she says. "Eleven days married." There is a small, neat knot in the bow line across her knees, and she is working it open with the fork. "Lake fouls my rope. Same place, every night."` },
       { if: both({ flag: "drowned_corin_met" }, no({ flag: "drowned_edda_stopped" })), text: `You know that knot. You were shown it eighty feet down, by the hands that tie it.` },
       { if: both(no({ flag: "drowned_corin_met" }), no({ flag: "drowned_edda_stopped" })), text: `It is a very tidy thing for a lake to do.` },
@@ -169,22 +174,27 @@ export default [
           text: `She puts down the fork. "Well," says Edda. "Good." She does not take the boat out. She keeps hold of the rope, though, and her thumb goes over the knot, and back over it, all evening.`,
           do: [{ flag: "drowned_edda_stopped" }, { flag: "drowned_edda_lied" }, { xp: 10 }]
         },
-        fail: { text: `"Corin Rusk," says Edda, "never wanted nothing in his life." She goes back to the rope.` }
+        fail: { text: `"Corin Lisle," says Edda, "never wanted nothing in his life." She goes back to the rope.` }
       },
       {
         id: "age", label: "Ask how she has lasted so long", once: true, if: no({ flag: "drowned_edda_stopped" }),
-        text: `"I've not had a minute to die in," says Edda. "Who'd go out?" She means it as a joke. Then you both sit there and consider it.`
+        text: `"I've not had a minute to die in," says Edda. "I lay his place, I row out, I row back, I clear it. Who'd do that?" She means it as a joke. Then you both sit there and consider it.`
       },
       {
         id: "oars", label: "Take her oars for one night", if: no({ flag: "drowned_edda_stopped" }),
         text: `She lets you. She has corrected your stroke twice before you are clear of the jetty.`, goto: "drowned.rowing"
+      },
+      {
+        id: "sit", label: "Sit with her until the boats come back", if: { flag: "drowned_edda_stopped" },
+        text: `You sit. The names come in over the water, two hundred and thirteen of them. She counts. "They've managed," says Edda, and does not sound altogether pleased about it.`,
+        goto: "drowned.jetty"
       },
       { id: "back", label: "Leave her the end of the jetty", goto: "drowned.jetty" }
     ]
   },
 
   {
-    id: "drowned.knot", region: "drowned", title: "What the Rope Says", backdrop: "lake", mood: "sorrow",
+    id: "drowned.knot", region: "drowned", title: "What the Rope Says", backdrop: "lake", mood: "sorrow", speaker: "edda",
     first: [{ flag: "drowned_edda_knew" }, { xp: 15 }],
     text: [
       `You tell her. It takes four sentences, and she goes on picking at the loop all the way through them.`,
@@ -195,13 +205,13 @@ export default [
     choices: [
       {
         id: "kettle", label: "Tell her about the kettle", if: no({ flag: "drowned_secret" }),
-        do: [{ flag: "drowned_edda_stopped" }, { flag: "drowned_kettle_told" }, { candor: 1 }, { xp: 15 }],
+        do: [{ flag: "drowned_edda_stopped" }, { candor: 1 }, { xp: 15 }, { approval: ["edda", 10] }],
         text: `The lamp needs trimming by the time she speaks. "I told him we weren't buying another," says Edda. "Ninety years I've been out there saying sorry, and calling it his name." She carries the oars up to the shed and hangs them on the rack.`,
         goto: "drowned.jetty"
       },
       {
         id: "kettle_word", label: "Break your word to Corin. Tell her about the kettle", if: { flag: "drowned_secret" },
-        do: [{ flag: "drowned_edda_stopped" }, { flag: "drowned_kettle_told" }, { flag: "drowned_broke_word" }, { xp: 15 }, { note: "You promised Corin Rusk you would not tell his widow about the kettle. You told her. It helped." }],
+        do: [{ flag: "drowned_edda_stopped" }, { flag: "drowned_broke_word" }, { xp: 15 }, { approval: ["edda", 10] }, { note: "You promised Corin Lisle you would not tell his widow about the kettle. You told her. It helped." }],
         text: `"He said not to tell me, didn't he," says Edda. The lamp needs trimming before she goes on. "I told him we weren't buying another. Ninety years I've been out there saying sorry, and calling it his name." She hangs the oars on the rack.`,
         goto: "drowned.jetty"
       },
@@ -210,13 +220,13 @@ export default [
         check: { skill: "insight", dc: 12, tags: ["truth", "heal", "charm"] },
         success: {
           text: `"Sit down," she says at once, and looks round to see who said it. There is nowhere on the jetty to sit but the boards. You go and find a chair. It turns out to be a good one. She does not get up out of it when the boats go.`,
-          do: [{ flag: "drowned_edda_stopped" }, { xp: 15 }], goto: "drowned.jetty"
+          do: [{ flag: "drowned_edda_stopped" }, { xp: 15 }, { approval: ["edda", 10] }], goto: "drowned.jetty"
         },
         fail: { text: `"Miss him indoors," says Edda. "It's the same thing with worse light."`, goto: "drowned.jetty" }
       },
       {
         id: "lamp", label: "Say nothing, and hold the lamp for her",
-        do: [{ xp: 10 }],
+        do: [{ xp: 10 }, { approval: ["edda", 15] }],
         text: `You hold the lamp. After a time she ties the knot again herself, to show you, and gives you the fork, and you learn how it comes undone. "Tell him I can read," says Edda.`,
         goto: "drowned.jetty"
       }
@@ -227,13 +237,13 @@ export default [
     id: "drowned.bream", region: "drowned", title: "Relics, Spoons, Honest Weight", backdrop: "lake", mood: "calm",
     text: [
       `By day Tolliver Bream dredges the lake for whatever has worked loose. By evening he sells it to the grandchildren of whoever dropped it.`,
-      { if: no({ has: "diving_mantle" }), text: `On the back wall hangs a diving mantle: waxed eelskin, a hem full of lead, a hood like a lampshade. "Only one there is. Belonged to the Water Board's inspector. He came to see how it had gone." Bream polishes a ladle. "Thirty, to you. Spoons are extra. Everybody wants the spoons."` },
-      { if: { has: "diving_mantle" }, text: `There is a pale patch on the back wall, the shape of a man with a lampshade for a head. Bream has hung a colander there, for the look of it. "Mind the hem on the stairs," he says. "If there's stairs."` }
+      { if: no({ has: "diving_mantle" }), text: `On the back wall hangs a diving mantle: waxed canvas, brass, a hood like a lampshade. "Last man in that went down to say goodbye," says Bream. "Said it, too. Came up, hung it there, moved inland. Only sensible thing I ever saw done here. Eighty, to you. Spoons are extra."` },
+      { if: { has: "diving_mantle" }, text: `There is a pale patch on the back wall, the shape of a man with a lampshade for a head. Bream has hung a colander there, for the look of it. "Mind the hem on the stairs," he says. "There'll be stairs, if Hob's still at it."` }
     ],
     choices: [
       {
-        id: "buy", label: "Pay thirty gold for the mantle", if: both({ gold: 30 }, no({ has: "diving_mantle" })),
-        do: [{ gold: -30 }, { item: "diving_mantle", qty: 1 }],
+        id: "buy", label: "Pay eighty gold for the mantle", if: both({ gold: 80 }, no({ has: "diving_mantle" })),
+        do: [{ gold: -80 }, { item: "diving_mantle", qty: 1 }],
         text: `He counts it twice, bites one, and wraps the mantle in a hymn sheet. "No returns," says Bream. "I say that to everyone. I've only had to say it to two."`
       },
       {
@@ -250,16 +260,17 @@ export default [
         check: { skill: "intimidation", dc: 13, tags: ["fear", "mind", "charm"] },
         success: {
           text: `You only wonder. You wonder in a carrying voice, near the open door. Bream has the mantle off the wall and into your arms before you get as far as the christening mug. "On loan," he says. "Between friends."`,
-          do: [{ item: "diving_mantle", qty: 1 }, { flag: "drowned_pulled_bream" }]
+          do: [{ item: "diving_mantle", qty: 1 }]
         },
-        fail: { text: `"They think I robbed them," says Bream. "I did. Then I polished it. Thirty."` }
+        fail: { text: `"They think I robbed them," says Bream. "I did. Then I polished it. Eighty."` }
       },
-      { id: "wear", label: "Put on the mantle and step off the jetty", if: { has: "diving_mantle" }, text: `The hood fills with your own breath and the hem does the rest. You go down like a lamp being lowered on a string.`, goto: "drowned.green" },
+      { id: "wear", label: "Put on the mantle and step off the jetty", if: { has: "diving_mantle" }, text: `The hood fills with your own breath and the brass does the rest. You go down like a lamp being lowered on a string.`, goto: "drowned.green" },
       {
         id: "report", label: "Tell him about the door of number six", if: both({ flag: "drowned_bream_seen" }, no({ flag: "drowned_bream_paid" })),
         do: [{ flag: "drowned_bream_paid" }, { gold: 20 }, { xp: 10 }],
         text: `You do the voice. "Not today, thank you." Bream laughs, and then he goes into the back for some time. When he comes out he puts twenty gold on the counter and says it is for the spoon.`
       },
+      { id: "look", label: "Look through the spoons", text: `Each has a paper tag with a surname on it. None of the tags has a price. "They know what they paid," says Bream.` },
       { id: "back", label: "Back out past the spoons", goto: "drowned.jetty" }
     ]
   },
@@ -275,7 +286,7 @@ export default [
         id: "walk", label: "Hold your breath and keep walking", if: no({ has: "diving_mantle" }), approach: "force",
         check: { skill: "athletics", dc: 13, tags: ["strength", "speed", "cold"] },
         success: { text: `You pass the milestone at a steady walk. SAINT ORRIN'S, it says, HALF A MILE. A little after that your lungs give up arguing, and nothing bad happens, and you go on.`, do: [{ xp: 15 }], goto: "drowned.green" },
-        fail: { text: `You get as far as the milestone. The milestone turns over.`, goto: "drowned.eel" }
+        fail: { text: `You get as far as the milestone. There is a lamp on it. The lamp turns to look at you.`, goto: "drowned.eel" }
       },
       {
         id: "ask", label: "Freeze, coax or reason a way through the lake", if: no({ has: "diving_mantle" }), approach: "skill",
@@ -291,7 +302,7 @@ export default [
         id: "still", label: "Stop breathing. You were never strict about it", if: { species: ["wakened", "gearwright", "hollowborn", "stoneborn"] }, approach: "skill",
         do: [{ xp: 10 }], text: `You breathe out, mostly from politeness, and leave it at that. The road goes on down under your feet. A perch swims alongside for a while and seems to feel that you are cheating.`, goto: "drowned.green"
       },
-      { id: "mantle", label: "Button the diving mantle and walk in", if: { has: "diving_mantle" }, text: `The lead hem settles. The hood fogs, then clears. You go down the drowned road at the pace of a bishop.`, goto: "drowned.green" },
+      { id: "mantle", label: "Button the diving mantle and walk in", if: { has: "diving_mantle" }, text: `The brass settles on your shoulders. The hood fogs, then clears. You go down the drowned road at the pace of a bishop.`, goto: "drowned.green" },
       { id: "back", label: "Go back up to the signpost", goto: "drowned.arrive" }
     ]
   },
@@ -299,7 +310,7 @@ export default [
   {
     id: "drowned.eel", region: "drowned", title: "The Milestone", backdrop: "underwater", mood: "battle",
     text: [
-      `What you took for a milestone has a jaw. It is an eel as long as a hay cart, and it has been lying across this road since there stopped being anybody on it.`,
+      `The lamp belongs to an eel. There is a whole row of them down its side, and the side goes on for the length of a hay cart. It has been lighting this road since there stopped being anybody on it.`,
       `It is not very clever. It does know the difference between the drowned, who belong here and taste of nothing, and you. It comes round in the green dark in one long unhurried bend.`
     ],
     combat: { enemies: ["lake_eel"], win: "drowned.green", lose: "drowned.washed", flee: "drowned.arrive", intro: `The road is thirty feet down. The eel is all of it.` }
@@ -308,25 +319,25 @@ export default [
   {
     id: "drowned.rowing", region: "drowned", title: "The Names", backdrop: "lake", mood: "wonder",
     text: [
-      `At dusk the boats go out in a line, though nobody has called the time. Over the chapel they ship their oars and begin, low, all at once, each to their own.`,
+      `At dusk the boats go out in a line, though nobody has called the time. You go in Halloran's. He charges one way, on principle. Over the chapel they ship their oars and begin, low, all at once, each to their own.`,
       `"Aldous Crake." "Mary Bream, who sang." "The Tallis brothers, the loud one first."`,
       `And underneath you, street by street, the lamps come on.`,
       { if: { flag: "drowned_on_roll" }, text: `Then Joss Pell turns to the last page and reads out {name}. The water beside the boat goes flat and dark, like a door that somebody is holding open.` },
       { if: no({ flag: "drowned_on_roll" }), text: `Every lamp has a face beside it, looking up. From here you cannot tell whether they are being comforted or being counted.` }
     ],
     choices: [
-      { id: "step", label: "Step out of the boat onto your own name", if: { flag: "drowned_on_roll" }, do: [{ xp: 10 }], text: `It takes your weight for a moment, as a stair would. Then it lets you down, politely, one syllable at a time.`, goto: "drowned.green" },
+      { id: "step", label: "Step out of the boat onto your own name", if: { flag: "drowned_on_roll" }, do: [firstWay(10)], text: `It takes your weight for a moment, as a stair would. Then it lets you down, politely, one syllable at a time.`, goto: "drowned.green" },
       {
         id: "lower", label: "Ask the families to lower you on their names", if: no({ flag: "drowned_on_roll" }), once: true, approach: "honest",
         check: { skill: "persuasion", dc: 13, tags: ["music", "holy", "charm", "truth"], adv: { flag: "drowned_joss_doubt" } },
-        success: { text: `They look at each other. Then someone gives you a grandfather and someone else gives you twins. You go over the side holding a different name in each hand, and the names go down like good rope.`, do: [{ xp: 20 }], goto: "drowned.green" },
-        fail: { text: `The names stop, one boat at a time. "They're not a ladder," somebody says. Edda Rusk, from the last boat, says to put the stranger in the book or take the stranger home.`, goto: "drowned.roll" }
+        success: { text: `They look at each other. Then someone gives you a grandfather and someone else gives you twins. You go over the side holding a different name in each hand, and the names go down like good rope.`, do: [firstWay(20)], goto: "drowned.green" },
+        fail: { text: `The names stop, one boat at a time. "They're not a ladder," somebody says. Edda Lisle, from the last boat, says to put the stranger in the book or take the stranger home.`, goto: "drowned.roll" }
       },
       {
         id: "dive", label: "Go over the side, after the lights", approach: "force",
         check: { skill: "athletics", dc: 14, tags: ["strength", "speed", "cold", "light"], adv: { has: "diving_mantle" } },
-        success: { text: `You go down past the weathercock with your ears ringing. It is still pointing at the wind from ninety years ago.`, do: [{ xp: 15 }], goto: "drowned.green" },
-        fail: { text: `You go down in the wrong place, over the old road, where the lamps do not reach. Something along the bottom rolls over to look.`, goto: "drowned.eel" }
+        success: { text: `You go down past the weathercock with your ears ringing. It is still pointing at the wind from ninety years ago.`, do: [firstWay(15)], goto: "drowned.green" },
+        fail: { text: `You go down in the wrong place, over the old road, where the lamps do not reach. One lamp does, though. It is coming along the bottom, quite fast.`, goto: "drowned.eel" }
       },
       {
         id: "say", label: "Say one of the names yourself", once: true, do: [{ xp: 10 }],
@@ -362,10 +373,10 @@ export default [
     id: "drowned.row", region: "drowned", title: "Four, Tanner's Row", backdrop: "underwater", mood: "sorrow",
     first: [
       { flag: "drowned_corin_met" },
-      { quest: ["drowned_kettle", "active", "The Kettle", "Corin Rusk ties GO HOME into his widow's bow line every night. Every night she rows back with the rope clean."] }
+      { quest: ["drowned_kettle", "active", "The Kettle", "Corin Lisle ties GO HOME into his widow's bow line every night. Every night she rows back with the rope clean."] }
     ],
     text: [
-      `Corin Rusk has been twenty-two for ninety years. He went back for the kettle. It stands on the table between you, polished thin.`,
+      `Corin Lisle has been twenty-two for ninety years. He went back for the kettle. It stands on the table between you, polished thin.`,
       { if: no({ flag: "drowned_corin_knows" }), text: `"Eleven days married, and she'd said we weren't buying another," he says. "Don't tell her that was why."` },
       { if: no({ flag: "drowned_corin_knows" }), text: `He shows you a knot in a bit of cord. It is a ferryman's signal: GO HOME. Every night he climbs as high as the names will let him and ties it in her bow line. Every night she comes back and the rope is clean.` },
       { if: no({ flag: "drowned_corin_knows" }), text: `"It must be working loose," says Corin. "I've tried it tighter."` },
@@ -375,7 +386,7 @@ export default [
       {
         id: "promise", label: "Promise to carry the message and keep the secret",
         if: both(no({ flag: "drowned_secret" }), no({ flag: "drowned_kettle_free" }), no({ flag: "drowned_edda_knew" })),
-        do: [{ flag: "drowned_secret" }, { note: "You promised Corin Rusk you would not tell his widow why he went back." }],
+        do: [{ flag: "drowned_secret" }, { note: "You promised Corin Lisle you would not tell his widow why he went back." }],
         text: `He ties the knot round your wrist, so that you will have it right. It is a very good knot.`
       },
       {
@@ -396,6 +407,10 @@ export default [
         do: [{ flag: "drowned_bream_seen" }, { xp: 10 }],
         text: `It is standing open. When you put your head in, a woman's voice says "Not today, thank you," in exactly Bream's manner. So that is all right.`
       },
+      {
+        id: "tea", label: "Ask if there is any tea",
+        text: `He looks at the kettle, and at the lake, which is everywhere. "It's some time since anyone got it to boil," says Corin. He pours you a cup anyway, and waits to hear how it is.`
+      },
       { id: "back", label: "Leave him to his kettle", goto: "drowned.green" }
     ]
   },
@@ -404,7 +419,8 @@ export default [
     id: "drowned.hall", region: "drowned", title: "Any Other Business", backdrop: "underwater", mood: "calm",
     text: [
       `The parish council has been in session for ninety years. There was a quorum, and nobody has moved to adjourn.`,
-      `The treasurer reports that the roof fund stands at forty-one gold. Somebody asks after the roof. The treasurer says the roof is no longer felt to be the main issue.`,
+      { if: no({ flag: "drowned_motion" }), text: `The treasurer reports that the roof fund stands at forty-one gold. Somebody asks after the roof. The treasurer says the roof is no longer felt to be the main issue.` },
+      { if: { flag: "drowned_motion" }, text: `The treasurer reports that the roof fund stands at nothing at all, and is congratulated.` },
       { if: no({ flag: "drowned_motion" }), text: `Item six, the flower rota, is deferred. Item seven is a motion from Mr. A. Crake, "That this parish is deceased." It has been on the paper seventy-one years for want of a seconder. "It's divisive," says the chair. Then they all look at you.` },
       { if: { flag: "drowned_motion" }, text: `Item seven has been struck from the paper with a ruler. There is some feeling that without it the meetings have lost their edge. Item eight is whether the deceased may hold a jumble sale.` },
       { if: { companion: "pip" }, text: `Pip asks whether a fox may vote. It is referred to a subcommittee.` }
@@ -419,7 +435,7 @@ export default [
       {
         id: "jam", label: "Move a vote on jam, with item seven inside it", if: no({ flag: "drowned_motion" }), once: true, approach: "pull",
         check: { skill: "deception", dc: 13, tags: ["charm", "illusion", "mind"] },
-        success: { text: `You speak warmly on damson. By the time anyone has read as far as clause four, their hands are already up.`, do: [{ flag: "drowned_jam" }], goto: "drowned.vote" },
+        success: { text: `You speak warmly on damson. By the time anyone has read as far as clause four, their hands are already up.`, goto: "drowned.vote" },
         fail: { text: `"There is a clause in this," says the chair, holding the jam motion up to the lamp. Ninety years of committee have made him a hard man to slip things past.` }
       },
       {
@@ -460,11 +476,12 @@ export default [
     text: [
       `Miss Fenn has had the same thirty pupils for ninety years and does not consider them finished. The reed cutter, who could not sign his name when the water came, is on his third language. The smith's widow has proved something about circles, and goes over it nightly for the mistake.`,
       `"People tell me we are being held," says Miss Fenn. "I was held before, by a husband and forty chickens. This is the first time I have been able to get on."`,
-      `She looks at your brand over her spectacles, and asks if you have come to dismiss the class.`
+      { if: { companion: "sable" }, text: `Sable, who reads people for a living, is reading the blackboard.` },
+      `Miss Fenn looks at your brand over her spectacles, and asks if you have come to dismiss the class.`
     ],
     choices: [
       {
-        id: "maybe", label: "Say that you might have, and that you don't know", once: true, do: [{ candor: 1 }, { xp: 10 }, { flag: "drowned_fenn_told" }],
+        id: "maybe", label: "Say that you might have, and that you don't know", once: true, do: [{ candor: 1 }, { xp: 10 }],
         text: `"Then you will wait for the end of the lesson," says Miss Fenn. You ask when that is. "Quite," says Miss Fenn.`
       },
       {
@@ -516,7 +533,7 @@ export default [
   {
     id: "drowned.tower_fight", region: "drowned", title: "The Sound in the Louvres", backdrop: "tower", mood: "battle",
     text: [
-      `Ring a bell every night for ninety years and in the end the ringing stands up by itself. It has the outline of a person, the way a coat on a hook does. There is nobody in it.`,
+      `Ring a bell every night for ninety years and in the end the ringing stands up by itself. It has the outline of the ringer, the way a coat on a hook has the outline of a man. The ringer is not in it.`,
       `It comes out along the plank with its arms held wide, herding you back toward the pews. Behind you, Hob says to mind the third board.`
     ],
     combat: { enemies: ["bell_wraith"], win: "drowned.belfry", lose: "drowned.washed", flee: "drowned.stair", intro: `The third board goes. You had been warned.` }
@@ -540,7 +557,7 @@ export default [
       {
         id: "crypt", label: "Slip through the crypt door on the amen", approach: "sneak",
         check: { skill: "stealth", dc: 13, tags: ["stealth", "shadow", "illusion"] },
-        success: { text: `The amen is a long one, and you go down the steps inside it.`, do: [], goto: "drowned.crypt" },
+        success: { text: `The amen is a long one, and you go down the steps inside it.`, goto: "drowned.crypt" },
         fail: { text: `The amen stops early, all together, and there you are with one foot on the step.`, goto: "drowned.choir" }
       },
       {
@@ -556,7 +573,7 @@ export default [
   {
     id: "drowned.choir", region: "drowned", title: "The Choir of Saint Orrin's", backdrop: "chapel", mood: "battle",
     text: [
-      `They do not break ranks. They have stood shoulder to shoulder for so long that they no longer have anywhere to break to. Twenty mouths open and one breath comes out.`,
+      `They do not break ranks. They have stood shoulder to shoulder for so long that they no longer have anywhere to break to. Nine mouths open and one breath comes out.`,
       `It is still "Abide, O Shore." You had not noticed until now that it is an order. The candle flames lie down flat, all pointing at you, and the water in the aisle begins to walk.`
     ],
     combat: { enemies: ["choir_of_the_drowned"], win: "drowned.wren", lose: "drowned.washed", flee: "drowned.green", intro: `First verse. All of them, this time, in tune.` }
@@ -569,9 +586,9 @@ export default [
       { quest: ["drowned", "active", "The Vigil at Saint Orrin's", "The Drowned Shard hangs in the chapel bell. Abbess Wren keeps the stair, and the dead, and the rota."] }
     ],
     text: [
-      `Abbess Wren gives you a chair and a cup of tea. The tea is lake. She has ink on her cuffs and a rota on the wall, filled in to the end of next year.`,
+      `Abbess Wren gives you a chair and a cup of tea. The tea is lake. There is a rota on the wall, filled in to the end of next year.`,
       { if: { visited: "drowned.choir" }, text: `Her sleeves are torn from holding up an alto. She does not mention it.` },
-      { if: { strings: 3 }, text: `She studies you over the cup. "You have been getting your own way a good deal lately," she says.` },
+      { if: both({ strings: 3 }, no({ visited: "drowned.choir" })), text: `She studies you over the cup. "You have been getting your own way a good deal lately," she says.` },
       { if: { companion: "oren" }, text: `Brother Oren is looking at the rota with something like envy.` },
       `"It hangs in my bell and it holds us," she says, "and I have made what I could of being held. There are families up there who have given us every evening of their lives, so that we should not be alone in the dark." She turns her cup a little. "Would you care to be the one to tell them we were tired?"`
     ],
@@ -593,6 +610,10 @@ export default [
         text: `She reads it twice. "Eleven to two," she says. "I voted against. By proxy. Every year for seventy-one years I have asked Mr. Crake whether he was quite sure he was dead." She puts the paper down very straight on the desk. "Poor man."`,
         goto: "drowned.three_days"
       },
+      {
+        id: "leave", label: "Ask her for leave to go up to the bell", if: no({ flag: "drowned_wren_trust" }),
+        text: `"No," says Wren, very pleasantly. "The stair is behind this chair, and I am in it."`
+      },
       { id: "again", label: "Ask her about the third day again", if: { visited: "drowned.three_days" }, goto: "drowned.three_days" },
       { id: "back", label: "Thank her for the tea and go", goto: "drowned.green" }
     ]
@@ -604,7 +625,8 @@ export default [
     text: [
       `"The Water Board promised us three days," says Wren. "It was witnessed. The oathkeeper read it out himself, on the green, and very well. So on the second evening, when the wall began to make a noise, I told them there was time for vespers."`,
       `She picks up an altar cloth that is already folded, and unfolds it.`,
-      `"Two hundred and fourteen people put down their bundles and came in and sat, because I had asked them to. I have been through the whole service, looking for the place where one says that."`
+      `"Two hundred and fourteen people put down their bundles and came in and sat, because I had asked them to. I have been through the whole service, looking for the place where one says that."`,
+      { if: { flag: "drowned_pulled_wren" }, text: `She says all this to the wall. She has worked out what you did, and she has answered anyway.` }
     ],
     choices: [
       {
@@ -640,7 +662,7 @@ export default [
     id: "drowned.crypt", region: "drowned", title: "Under the Altar", backdrop: "crypt", mood: "eerie",
     text: [
       `The crypt was dug for forty and holds sixty. The last twenty have been filed upright. These are the other dead of Saint Orrin's, the ones who managed it before the flood, and nobody says their names at all. They look very well rested.`,
-      `At the far end the bell rope comes down through a hole in the ceiling. A spider the size of a pony has been hanging things on it. One of the things sees you, and waves.`
+      `At the far end the bell rope comes down through a hole in the ceiling. A spider the size of a pony has been using it as a washing line. There are shirts on it. Two of the shirts have people in, and one of the people waves.`
     ],
     choices: [
       {
@@ -652,7 +674,7 @@ export default [
       {
         id: "light", label: "Send a light off down the side passage", approach: "skill",
         check: { skill: "survival", dc: 13, tags: ["light", "fire", "beast", "nature", "illusion", "lightning"] },
-        success: { text: `The spider goes after it with every sign of delight. You cut down the man on the rope, who says he was a pilgrim, and much obliged, and which way is out. You point. Then you climb.`, do: [{ xp: 20 }], goto: "drowned.belfry" },
+        success: { text: `The spider goes after it with every sign of delight. You cut down a pilgrim, who is much obliged, and Tobias Quill, the ringer, who is so sorry, he is never usually late. He gives you a leg up onto his rope.`, do: [{ xp: 20 }], goto: "drowned.belfry" },
         fail: { text: `The light goes left. The spider looks at the light. Then it looks at who sent it.`, goto: "drowned.crypt_fight" }
       },
       { id: "cut", label: "Walk up the middle and cut your way to the rope", approach: "force", goto: "drowned.crypt_fight" },
@@ -663,7 +685,7 @@ export default [
   {
     id: "drowned.crypt_fight", region: "drowned", title: "The Bell Rope", backdrop: "crypt", mood: "battle",
     text: [
-      `The one on the rope reaches you first, still half wrapped, apologising. "It's the arms," he says. "It does the arms." There are threads running from his wrists back up into the dark, and something up there is good at this.`,
+      `The nearer of the two reaches you first, still half wrapped, apologising. "It's the arms," he says. "It does the arms." There are threads running from his wrists back up into the dark, and something up there is good at this.`,
       `Behind him the spider lets itself down off the ceiling one leg at a time. Ninety years of silt comes up to meet it.`
     ],
     combat: { enemies: ["silt_spider", "drowned_pilgrim"], win: "drowned.belfry", lose: "drowned.washed", flee: "drowned.vespers", intro: `"Do duck," says the pilgrim.` }
@@ -790,6 +812,8 @@ export default [
     id: "drowned.shard", region: "drowned", title: "What They Would Like", backdrop: "tower", mood: "sorrow",
     text: [
       `The bell loft is full. Wren stands at the front with her hands folded. Mr. Crake has brought his pillow. Hob Tallis has brought his trowel, and Miss Fenn has brought the marking.`,
+      { if: { flag: "drowned_proof" }, text: `The smith's widow has brought nothing at all. She stands with her hands loose, near the door.` },
+      { if: { flag: "drowned_nodded" }, text: `Several of them thank you for listening. You let them.` },
       `The shard weighs almost nothing. If you broke it they would go, all of them, finished or not. If you kept it they would come along with you, and so would what it can do. Or it might be talked to. It is a piece of a promise, after all.`,
       `They do not agree. They have had ninety years to, and they are looking at you.`
     ],
@@ -819,8 +843,8 @@ export default [
       `Hob Tallis lends you the hammer. He does it as he would for anybody.`,
       `The shard goes like ice on a bucket. The lamps go out street by street, from the bottom of the hill to the top. Mr. Crake has got his shoes off. Miss Fenn says, "Page sixty," and is not there to hear them turn to it. Hob looks at the hammer in your hand, and seems about to ask for it back.`,
       `Wren is the last. She has found the place. "That is all," she tells the empty pews. "Go home."`,
-      { if: wet, text: `On the sill, under eighty feet of lake, one candle is still burning. You take it with you.` },
-      { if: dry, text: `On the sill, in the daylight, one candle is still burning. You take it with you.` }
+      { if: wet, text: `On the sill, under eighty feet of lake, one candle is still burning. Somebody lit it for a person who was late to dinner. You take it with you.` },
+      { if: dry, text: `On the sill, in the daylight, one candle is still burning. Somebody lit it for a person who was late to dinner. You take it with you.` }
     ],
     choices: [
       { id: "village", label: "Go up and tell the families", goto: "drowned.after_village" },
@@ -857,7 +881,7 @@ export default [
     ],
     text: [
       `The tired may sleep, tonight and for good. The ones who are not done may stay until they are. The bell will ring one night a year. On that night the living may come, and on every other they are to stay at home and have evenings.`,
-      `The shard goes back up in the bell, whole. That is the price, and everyone can see it hanging there. All that stops it is a page with your name on the line marked WITNESS.`,
+      `The shard goes back up in the bell, whole. That is the price, and everyone can see it hanging there. All that stops it beginning again is a page with your name on the line marked WITNESS.`,
       { if: { flag: "drowned_fair_terms" }, text: `Wren gives the rota to Miss Fenn, and her candle to you. Then she goes to bed.` },
       { if: no({ flag: "drowned_fair_terms" }), text: `Wren gives you her candle. She is staying. Somebody has to mind the bell, she says, and she knows where everything is.` },
       `Far off, in your chest, somebody is touched.`
@@ -872,16 +896,22 @@ export default [
     id: "drowned.after_village", region: "drowned", title: "Evenings", backdrop: "town", mood: "calm",
     text: [
       // destroyed
-      { if: both(broke, { flag: "drowned_edda_stopped" }), text: `Edda Rusk died the night the bell stopped, at home, in the good chair. She was a hundred and nine and a good deal overdue. There is a knot in the rope by her door. Nobody has undone it.` },
-      { if: both(broke, no({ flag: "drowned_edda_stopped" })), text: `Edda Rusk died the night the bell stopped, out in her boat, with the oars shipped. She was a hundred and nine. When they towed her in there was a knot in the bow line. Nobody has undone it.` },
+      { if: both(broke, wet, { flag: "drowned_edda_stopped" }), text: `Edda Lisle died the night the bell stopped, at home, in the good chair. She was a hundred and nine and a good deal overdue. There is a knot in the rope by her door. Nobody has undone it.` },
+      { if: both(broke, wet, no({ flag: "drowned_edda_stopped" })), text: `Edda Lisle died the night the bell stopped, out in her boat, with the oars shipped. She was a hundred and nine. When they towed her in there was a knot in the bow line. Nobody has undone it.` },
+      { if: both(broke, dry), text: `Edda Lisle died the night the bell stopped, at the table in Tanner's Row, across from an empty chair pushed back as if someone had just got up. She was a hundred and nine. There is a knot in the rope on the table. Nobody has undone it.` },
       { if: broke, text: `Joss Pell read the Roll through once more, in daylight, sitting down. Then he shut it and asked the room what time people generally eat.` },
       // claimed
-      { if: both(kept, no({ flag: "drowned_tied_knot" })), text: `Edda Rusk is on the jetty every night. She gets no older and no nearer to stopping. Her rope is clean now, and she sits with the fork in her lap and nothing to use it on. Behind your breastbone a young man says: left over, double it back, tuck it twice. He asks if you have a minute.` },
-      { if: both(kept, { flag: "drowned_tied_knot" }), text: `There is a light in Edda Rusk's window. Her boat is on the grass with the bow line hung over the rail, and the knot still in it. Behind your breastbone a young man keeps thanking you. You have asked him to stop.` },
+      { if: both(kept, wet, no({ flag: "drowned_tied_knot" }), { flag: "drowned_edda_stopped" }), text: `Edda Lisle had stopped going out. She has started again. She could leave him be while he was there to be left.` },
+      { if: both(kept, wet, no({ flag: "drowned_tied_knot" }), no({ flag: "drowned_edda_stopped" })), text: `Edda Lisle goes out every night. She gets no older, and no nearer to stopping.` },
+      { if: both(kept, dry, no({ flag: "drowned_tied_knot" })), text: `Edda Lisle has moved into Tanner's Row. She lays two places and clears two places. She gets no older.` },
+      { if: both(kept, no({ flag: "drowned_tied_knot" })), text: `Her rope is always clean now. She sits with the fork in her lap and nothing to use it on. Behind your breastbone a young man says: left over, double it back, tuck it twice. He asks if you have a minute.` },
+      { if: both(kept, { flag: "drowned_tied_knot" }), text: `There is a light in Edda Lisle's window. The rope hangs on the back of her door with the knot still in it. Behind your breastbone a young man keeps thanking you. You have asked him to stop.` },
       { if: kept, text: `Joss Pell tells everyone that the silence is a test. Bryn has asked him who is marking it. She has not left. Somebody has to sit with him.` },
       // bargained
-      { if: terms, text: `Edda Rusk is at home with the door open. She has bought a kettle. She keeps it where she can glare at it.` },
+      { if: terms, text: `Edda Lisle is at home with the door open. She has bought a kettle. She keeps it where she can glare at it.` },
+      { if: both(terms, { flag: "drowned_edda_lied" }), text: `She has had it from Corin that he wanted something the whole time. She would like a word with you.` },
       { if: terms, text: `Joss Pell has been given his evenings and has no idea where they go. He has tried whittling. He shows you the result, and you both look at it.` },
+      { if: both(terms, { flag: "drowned_unburied_named" }), text: `There is a new page in the Roll. Sixteen names, in pencil, with a note to check how Small Anselm liked it spelled.` },
       // Bryn, when she leaves
       { if: both(no(kept), { flag: "drowned_pulled_bryn" }), text: `Bryn has gone to Ashveil. She left you a note. THE OVENS ARE JUST LIKE YOU SAID, it reads. YOU COULD HAVE ASKED ME.` },
       { if: both(broke, no({ flag: "drowned_pulled_bryn" })), text: `Bryn has gone to be a baker. She left all nine names behind, on the shelf, dusted.` },
@@ -891,12 +921,12 @@ export default [
     ],
     choices: [
       {
-        id: "tie", label: "Tie the knot in her bow line, for him", if: both(kept, no({ flag: "drowned_tied_knot" })),
+        id: "tie", label: "Tie the knot in her rope, for him", if: both(kept, no({ flag: "drowned_tied_knot" })),
         do: [
           { flag: "drowned_tied_knot" }, { xp: 15 },
           { if: { flag: "drowned_corin_met" }, do: [{ flag: "drowned_kettle_done" }, { quest: ["drowned_kettle", "completed", "The Kettle", "You tied the knot for him. She left it in."] }] }
         ],
-        text: `You tie it as he tells you. In the morning Edda looks at the rope, and along the whole length of the jetty, and then at you, for some time. She does not undo it. She takes the fork indoors and has her breakfast with it.`
+        text: `You tie it as he tells you. In the morning Edda looks at the rope, and then at you, for some time. She does not undo it. She takes the fork indoors and has her breakfast with it.`
       },
       {
         id: "navvies", label: "Go up to the wall and read out sixteen names", if: { flag: "drowned_owed_navvies" }, once: true,
@@ -918,7 +948,7 @@ export default [
       { if: both(kept, wet), text: `There is no light in the water. You had not known how much of the evening it was doing.` },
       { if: both(terms, wet), text: `The chisel is still going. Hob reckons he will be up by the time the boats next come, and then he expects he will go back down and see about a handrail. The lamp in Mr. Crake's window is out. His shoes are on the step, side by side.` },
       { if: both(terms, dry), text: `Hob's stair stands in the open air, climbing out of a field toward nothing at all. He is delighted. He says it is a view. The lamp in Mr. Crake's window is out, and his shoes are on the step, side by side.` },
-      { if: both(resolved, { flag: "drowned_step" }), text: `Your mark is on the underside of one of the steps. Nobody will ever see it.` },
+      { if: both(resolved, wet, { flag: "drowned_step" }), text: `Your mark is on the underside of one of the steps. Nobody will ever see it.` },
       { if: dry, text: `The lake bed is turning green at the edges. Upper Orrin has no fish, no ferry and no reason to face this way. Some of the houses have started knocking windows through on the other side.` },
       { if: both(dry, { flag: "drowned_three_days" }), text: `Below the dam the mill road is gone, and two farmhouses stand in mud to the sills. You gave them three days and they took all three. Everyone who lived there is alive to complain about it.` },
       { if: both(dry, no({ flag: "drowned_three_days" })), text: `Below the dam the mill road is gone, and so is a barn. Nobody died, which was luck. An old man who was fetched down off his own roof would like to know who gave the order.` }
@@ -927,7 +957,7 @@ export default [
       {
         id: "step", label: "Set one more step on the top of the stair", if: no(terms), once: true, approach: "skill",
         check: { skill: "athletics", dc: 12, tags: ["strength", "craft"], adv: { flag: "drowned_step" } },
-        success: { text: `It is not your stair, and it will not be finished tonight. It goes down square all the same. You put a chalk mark on the underside. HOB, it says.`, do: [{ xp: 15 }, { flag: "drowned_last_step" }] },
+        success: { text: `It is not your stair, and it will not be finished tonight. It goes down square all the same. You put a chalk mark on the underside. HOB, it says.`, do: [{ xp: 15 }] },
         fail: { text: `It goes down crooked. You stand on it, and it rocks, and you stand there rocking for rather longer than you need to.` }
       },
       { id: "village", label: "Walk up through the village", goto: "drowned.after_village" },
@@ -967,6 +997,7 @@ export default [
     text: [
       `The wheel goes round a quarter turn and stops. Sixteen men have hold of the other side of it.`,
       `They come up through the grating all together, grown into one another like roots in a pot, in what is left of their Friday shirts. "Who's it for?" says one of the mouths. "Is it for us?"`,
+      { if: { flag: "drowned_paybook" }, text: `Kin not known, the book said, sixteen times. Eleven of them are wearing wedding rings.` },
       `They have listened to two hundred and fourteen names a night for ninety years. That is a long time to sit through other people's post.`,
       { if: { companion: "isolde" }, text: `"Day labour," says Isolde Karn, very quietly. "Of course nobody wrote."` }
     ],
@@ -1032,9 +1063,12 @@ export default [
 
   {
     id: "drowned.mud", region: "drowned", title: "Low Water", backdrop: "dawn", mood: "wonder",
+    first: [
+      { if: both({ flag: "drowned_corin_met" }, no({ flag: "drowned_kettle_done" })), do: [{ flag: "drowned_kettle_done" }, { quest: ["drowned_kettle", "completed", "The Kettle", "You let the water out, and she went down and knocked."] }] }
+    ],
     text: [
       `The lake takes a night to leave and is untidy about it. In the morning Saint Orrin's stands in the sun with fish in its gutters. The dead have come out onto their doorsteps to squint. They had forgotten that the light comes from one side.`,
-      { if: { flag: "drowned_edda_stopped" }, text: `Edda Rusk is the first across the waterline. She walks down to Tanner's Row in her good boots and knocks. Whatever is said on that doorstep, it starts with the word "kettle."` },
+      { if: { flag: "drowned_edda_stopped" }, text: `Edda Lisle is the first across the waterline. She walks down to Tanner's Row in her good boots and knocks. Whatever is said on that doorstep, it starts with the word "kettle."` },
       { if: no({ flag: "drowned_edda_stopped" }), text: `A very old woman is the first across the waterline. She walks down to Tanner's Row in her good boots, with a length of rope over her arm, and knocks.` },
       `Abbess Wren is sweeping mud off the chapel steps, since somebody ought to. "Well," she says to you. "You might have knocked."`
     ],
@@ -1055,16 +1089,17 @@ export default [
   },
 
   {
-    id: "drowned.washed", region: "drowned", title: "Edda's Boathook", backdrop: "lake", mood: "calm",
+    id: "drowned.washed", region: "drowned", title: "Edda's Boathook", backdrop: "lake", mood: "calm", speaker: "edda",
     enter: [{ heal: "2d6" }],
     text: [
-      { if: wet, text: `You come to on shingle with a boathook through your collar. Edda Rusk, who is a hundred and nine, is on the other end of it.` },
-      { if: dry, text: `You come to on dry grass above the waterline with a boathook through your collar. Edda Rusk, who is a hundred and nine, has dragged you there.` },
+      { if: wet, text: `You come to on shingle with a boathook through your collar. Edda Lisle, who is a hundred and nine, is on the other end of it.` },
+      { if: dry, text: `You come to on dry grass above the waterline with a boathook through your collar. Edda Lisle, who is a hundred and nine, has dragged you there.` },
       `"Fourth this year," she says. "Two of them were sheep."`,
       `She has rolled you in a sail, and she feeds you something hot out of a mug without a handle. She boiled it in a saucepan. There does not seem to be a kettle. "It puts back what isn't its own," says Edda. "You want to be careful it goes on thinking so."`
     ],
     choices: [
-      { id: "rest", label: "Stay in the sail until you stop shaking", once: true, do: [{ rest: "short" }], text: `She does not talk, and neither do you. It is the best hour you have had in some days.`, goto: "drowned.arrive" },
+      { id: "rest", label: "Stay in the sail until you stop shaking", do: [{ rest: "short" }], text: `She does not talk, and neither do you. It is the best hour you have had in some days.`, goto: "drowned.arrive" },
+      { id: "walk", label: "Walk back along the jetty with her", if: wet, goto: "drowned.jetty" },
       { id: "up", label: "Thank her, and get up", goto: "drowned.arrive" }
     ]
   }

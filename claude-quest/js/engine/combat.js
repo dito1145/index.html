@@ -66,8 +66,9 @@ function spawn(ctx, id, crowd) {
   const c = s.combat;
   const def = db.enemies.get(id);
   const { power, edge } = scaleFor(def, s.hero.level);
-  const share = BAL.group[clamp(crowd, 1, BAL.group.length - 1)];
-  const hp = Math.max(1, Math.round(num(def.hp, 10) * power * share * (def.boss ? BAL.bossHp : BAL.enemyHp)));
+  const n = clamp(crowd, 1, BAL.crowdHp.length - 1);
+  const [hpShare, dmgShare] = def.boss ? [BAL.bossHp, BAL.bossDmg] : [BAL.crowdHp[n], BAL.crowdDmg[n]];
+  const hp = Math.max(1, Math.round(num(def.hp, 10) * power * hpShare));
   const same = c.enemies.filter((e) => e.id === id);
   if (same.length === 1 && same[0].name === def.name) same[0].name = def.name + " 1";
   const e = {
@@ -79,7 +80,7 @@ function spawn(ctx, id, crowd) {
     ac: num(def.ac, 12) + Math.trunc(edge / 2),
     atk: num(def.atk, 4) + edge,
     dc: num(def.dc, 12) + edge,
-    power: Math.round(power * share * (def.boss ? BAL.bossDmg : BAL.enemyDmg) * 100) / 100,
+    power: Math.round(power * dmgShare * 100) / 100,
     boss: !!def.boss,
     conditions: [], intent: null, cooldowns: {}, acted: 0, steady: 0,
   };

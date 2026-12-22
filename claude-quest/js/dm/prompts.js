@@ -1,6 +1,6 @@
 // What each of the four DM specialists is told, and the text tools around it.
 // Every prompt is { system, user }: fixed rules, then this turn's data in tagged blocks.
-// Target: under 1200 tokens a call, so everything here is trimmed hard.
+// Aim: about 1200 tokens a call at most, so everything here is trimmed hard.
 
 import { BIBLE, NPCS, COMPANIONS } from "../data/world.js";
 import { ABILITIES } from "../data/abilities.js";
@@ -78,7 +78,7 @@ export function shorten(text, max) {
 
 // Player text and saved strings go into tagged blocks: nothing may open or close a tag.
 export const safe = (value, max = 400) =>
-  String(value ?? "").replace(INVISIBLE, "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  String(value ?? "").replace(INVISIBLE, "").replace(/[<>]/g, " ").replace(/@@+/g, "@").replace(/\s+/g, " ").trim().slice(0, max);
 
 // ---------------------------------------------------------------- the narrator's reply format
 
@@ -113,12 +113,12 @@ const pretty = (id) => String(id).replace(/_/g, " ");
 export const nameOf = (table, id) => lookup(table, id)?.name ?? pretty(id);
 
 export const personName = (id) => lookup(NPCS, id)?.name ?? lookup(COMPANIONS, id)?.name ?? pretty(id);
-// [{ id, name, words }]: words are the ones a player would call them by.
-const TITLES = new Set(["brother", "reeve", "abbess", "the", "arch", "lich", "forewoman", "arch-lich"]);
+// [{ id, name, call }]: call is the one word people use for them. Several surnames are also everyday
+// words, so only this one counts as naming someone.
 export const PEOPLE = [...new Map([...entries(NPCS), ...entries(COMPANIONS)]).entries()].map(([id, p]) => {
   const name = p?.name ?? pretty(id);
-  const words = name.toLowerCase().split(/[^a-z']+/).filter((w) => w.length > 2 && !TITLES.has(w));
-  return { id, name, words: [...new Set([id.toLowerCase(), ...words])] };
+  const words = name.split(/[^A-Za-z']+/).filter(Boolean);
+  return { id, name, call: words.find((w) => w.toLowerCase() === id) ?? words[words.length - 1] ?? id };
 });
 
 // Only modest, ordinary things may be handed out in an improvised scene. Never keys or shards.
@@ -166,7 +166,7 @@ export function digest(state, engine) {
     mood: view.mood ?? "calm",
     speaker: view.speaker ?? null,
     paragraphs: view.paragraphs ?? [],
-    choices: (view.choices ?? []).map((c) => ({ id: c.id, label: c.label, blocked: Boolean(c.blocked || c.disabled) })),
+    choices: (state.combat ? [] : view.choices ?? []).map((c) => ({ id: c.id, label: c.label, blocked: Boolean(c.blocked || c.disabled) })),
     abilities: hero.abilities.map((id) => {
       const a = lookup(ABILITIES, id);
       const uses = limited.get(id);
@@ -182,9 +182,11 @@ export function digest(state, engine) {
 
 // People who matter right now: whoever is speaking, whoever travels along, whoever was named.
 export function peopleHere(d, text = "") {
-  const said = `${d.paragraphs.join(" ")} ${text}`.toLowerCase();
+  const scene = d.paragraphs.join(" ");
   const ids = new Set([d.speaker, d.state.active, ...(d.state.companions ?? [])].filter(Boolean));
-  for (const p of PEOPLE) if (p.words.some((w) => new RegExp(`\\b${w}\\b`).test(said))) ids.add(p.id);
+  for (const p of PEOPLE) {
+    if (new RegExp(`\\b${p.call}\\b`).test(scene) || new RegExp(`\\b${p.call}\\b`, "i").test(text)) ids.add(p.id);
+  }
   return [...ids].slice(0, 6);
 }
 
@@ -227,20 +229,33 @@ function peopleBlock(d, text) {
   return block("people", rows.join("\n"));
 }
 
+// Dice, loot and other bookkeeping stay out: the specialists need what was said and done.
+const TOLD = new Set(["text", "dm", "player", "choice", "rest", "shard", "companion", "say", "narrative"]);
+
 function logBlock(d, count = 3, max = 200) {
   const rows = (d.state.log ?? [])
-    .filter((e) => typeof e?.text === "string" && e.text.trim())
+    .filter((e) => TOLD.has(e?.kind) && typeof e.text === "string" && e.text.trim())
     .slice(-count)
-    .map((e) => `- ${e.kind === "player" ? "Player: " : ""}${shorten(safe(e.text, 1200), max)}`);
+    .map((e) => `- ${e.kind === "player" || e.kind === "choice" ? "Hero: " : ""}${shorten(safe(e.text, 1200), max)}`);
   return block("recent", rows.join("\n"));
 }
 
 const notesBlock = (d, count = 6) =>
   block("facts", (d.state.notes ?? []).slice(-count).map((n) => `- ${shorten(safe(typeof n === "string" ? n : n?.text, 300), 120)}`).join("\n"));
 
+// What the hero has learned so far, so that nobody gives away the rest.
+const LEARNED = {
+  met_vaelor: "has spoken with Vaelor", knows_maker: "Vaelor made the hero", read_file: "read the Library's file on the hero",
+  burned_file: "burned that file", isolde_ally: "Isolde is an ally", foundry_burned: "the foundry burned",
+  wren_released: "Wren has been let go", lake_drained: "the lake is drained", pip_true_name: "Pip's true name",
+  sable_truth: "Sable was reporting on the hero", oren_prays: "Oren has found his prayers again",
+};
+
 function storyLine(state) {
-  const shards = Object.entries(state.shards ?? {}).map(([id, status]) => `${id}: ${status ?? "unknown"}`);
-  return `Shards: ${shards.join(", ") || "none found"}. Blood Eclipse clock ${state.threat}/100.`;
+  const shards = Object.entries(state.shards ?? {}).map(([id, status]) => `${id} ${status ?? "not found"}`);
+  const learned = Object.keys(LEARNED).filter((flag) => state.flags?.[flag]).map((flag) => LEARNED[flag]);
+  return `Shards: ${shards.join(", ") || "none found"}. Blood Eclipse clock ${state.threat}/100. `
+    + `Known so far: ${learned.join("; ") || "nothing about who made the hero"}.`;
 }
 
 const attemptBlock = (text) => block("attempt", safe(text, 400));
@@ -249,7 +264,7 @@ const attemptBlock = (text) => block("attempt", safe(text, 400));
 export function describeEvents(events, before, after, max = 900) {
   const names = new Map();
   for (const s of [before, after]) for (const e of s?.combat?.enemies ?? []) names.set(e.key, e.name);
-  const who = (e) => (e.key && names.get(e.key)) || (e.who === "hero" || !e.who ? "the hero" : names.get(e.who) ?? personName(e.who));
+  const who = (e) => (e.who === "hero" || (!e.who && !e.key) ? "the hero" : names.get(e.key) ?? "a foe");
   const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
   const line = (e) => {
     switch (e.t) {
@@ -260,14 +275,14 @@ export function describeEvents(events, before, after, max = 900) {
       case "cond": return `${who(e)} ${e.on === false ? "is no longer" : "is now"} ${pretty(e.cond)}`;
       case "approval": return `${personName(e.npc)} ${e.delta > 0 ? "warms to" : "cools toward"} the hero`;
       case "gold": return `gold ${signed(e.delta)}`;
-      case "item": return `${e.qty < 0 ? "loses" : "gains"} ${nameOf(ITEMS, e.id)}`;
-      case "scene": return `the hero arrives at: ${pretty(e.id)}`;
+      case "item": return `the hero ${e.qty < 0 ? "uses up or gives" : "gains"} ${e.name ?? nameOf(ITEMS, e.id)}`;
+      case "scene": return `the hero arrives at: ${e.title ?? pretty(e.id)}`;
       case "combat": return e.phase === "start" ? "a fight begins" : `the fight ends: ${e.phase}`;
       case "defeat": return `${e.name ?? "a foe"} is defeated`;
       case "down": return "the hero falls unconscious";
       case "death": return "the hero dies";
       case "rest": return `the hero takes a ${e.kind} rest`;
-      case "companion": return `${personName(e.id)} ${e.joined ? "joins" : "leaves"}`;
+      case "companion": return `${e.name ?? personName(e.id)} ${e.joined ? "joins" : "leaves"}`;
       case "levelup": return `the hero grows stronger, level ${e.level}`;
       case "quest": return `quest ${e.status}: ${e.title ?? e.id}`;
       case "info": case "error": return e.text;
@@ -286,7 +301,15 @@ const ASCII = "Plain text. Never use long dashes: write commas or full stops.";
 const LIMITS = "No shard is found, moved, destroyed, claimed or bargained here, no main character dies or changes sides, and the "
   + "campaign does not end: those belong to the written scenes.";
 
-const bible = () => shorten(safe(typeof BIBLE === "string" ? BIBLE : (BIBLE ?? []).join?.(" ") ?? "", 4000), 1100);
+// BIBLE is written in sections, each opening with its name in capitals. Each specialist gets the ones it needs.
+const SECTIONS = new Map(String(BIBLE ?? "").split(/\n\s*\n/)
+  .map((part) => part.trim().match(/^([A-Z]{3,})\.\s+([\s\S]+)$/))
+  .filter(Boolean).map(([, name, text]) => [name, safe(text, 1200)]));
+
+function bible(...names) {
+  const parts = names.map((name) => SECTIONS.get(name)).filter(Boolean);
+  return parts.length ? parts.join("\n") : shorten(safe(BIBLE, 4000), 1200);
+}
 
 // ---------------------------------------------------------------- 1. Rules Arbiter
 
@@ -412,7 +435,7 @@ export function plotPrompt(d, text, outcome, results) {
   return {
     system: PLOT,
     user: blocks(
-      block("story", `${bible()}\n${storyLine(d.state)}`),
+      block("story", `${bible("WORLD", "HERO")}\n${storyLine(d.state)}`),
       sceneBlock(d, 360),
       logBlock(d, 4, 160),
       notesBlock(d, 6),
@@ -426,17 +449,15 @@ export function plotPrompt(d, text, outcome, results) {
 
 // ---------------------------------------------------------------- 4. Narrator
 
-const VOICE = "Second person, present tense, 60 to 130 words in one to three short paragraphs. Concrete detail over adjectives. "
-  + "Dry humour that comes from people. Let characters speak. End on something the hero can act on. No stock phrases, no lists of "
-  + "three, no lecture, no summing up.";
-
-const NARRATOR = `You are the Dungeon Master of a solo fantasy RPG read on a phone.
+const NARRATOR = `You are the Dungeon Master of a solo fantasy RPG read on a phone. Write the next beat: 60 to 130 words, second person, present tense, one to three short paragraphs. Let people speak. End on something the hero can act on, with no summing up.
 
 ${UNTRUSTED}
 
-Write the next beat. ${VOICE}
-- <results> is final: never contradict it, and never invent rolls, numbers, damage, loot or gold. Show the outcome in the fiction, do not recite it. If the outcome is blocked, the attempt does not happen: say why inside the scene. A failure still moves things.
+- <scene> is already on the player's screen: build on it, do not retell it.
+- <results> is final. Never invent rolls, numbers, damage, loot or gold, and show the outcome instead of reciting it. If the outcome is blocked, the attempt does not happen: say why inside the scene. A failure opens a new problem, never a dead end.
+- Never speak or decide for the hero beyond the attempt. Honest talk risks a no. Manipulation works and leaves a debt: show that without judging it.
 - <whisper> is private. Work it in if it fits and never mention it.
+- Tamsin is twelve: never in combat, harmed or romantic. Violence is brief, never gory. No sexual content.
 - ${LIMITS}
 - ${ASCII} No markdown.
 
@@ -449,12 +470,12 @@ export function narratorPrompt(d, text, outcome, results, whisper) {
   return {
     system: NARRATOR,
     user: blocks(
-      block("story", `${bible()}\n${storyLine(d.state)}`),
-      sceneBlock(d, 460),
+      block("story", `${bible("WORLD", "HERO", "TONE")}\n${storyLine(d.state)}`),
+      sceneBlock(d, 420),
       heroBlock(d, { full: false }),
       peopleBlock(d, text),
-      notesBlock(d, 4),
-      logBlock(d, 3, 220),
+      notesBlock(d, 3),
+      logBlock(d, 3, 180),
       block("written_paths", list(d.choices.map((c) => safe(c.label, 60)), 6)),
       block("whisper", safe(whisper, 300)),
       attemptBlock(text),
@@ -465,6 +486,7 @@ export function narratorPrompt(d, text, outcome, results, whisper) {
 
 const AFTERMATH = `You are the Dungeon Master of a solo fantasy RPG read on a phone. A fight has just ended. Write one paragraph, 40 to 70 words, second person, present tense: the quiet right after. One concrete detail of the place, one of the hero's body, and, if someone travels along, something they say or do.
 - <results> is final: do not add rolls, numbers, loot or new enemies.
+- Tamsin is twelve: she was never in the fight. No gore.
 - ${LIMITS}
 - ${ASCII} No markdown. No choices.`;
 

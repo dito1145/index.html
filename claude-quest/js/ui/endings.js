@@ -8,8 +8,9 @@ const all = () => {
   const src = finale.ENDINGS || {};
   return Array.isArray(src) ? src : Object.entries(src).map(([id, e]) => ({ id, ...(typeof e === "string" ? { text: e } : e) }));
 };
-export const endingOf = (id) => all().find((e) => e.id === id) || { id, title: titled(id), text: "" };
-const prose = (e) => [].concat(e.epilogue || e.text || e.body || e.paragraphs || []).filter((x) => typeof x === "string");
+const DEATH = { id: "death", title: "The Oath Was Iron", line: "You asked for one life and you were given it. The lantern is still lit. Somebody else will wake at the crossroads.", backdrop: "crossroads", mood: "sorrow" };
+export const endingOf = (id) => all().find((e) => e.id === id) || (id === "death" ? DEATH : { id, title: titled(id), line: "" });
+const prose = (e) => [].concat(e.epilogue || e.line || e.text || e.summary || []).filter((x) => typeof x === "string");
 
 export async function rememberEnding(state) {
   const id = state.ending;
@@ -19,15 +20,14 @@ export async function rememberEnding(state) {
   try { if (store.recordEnding) await store.recordEnding(state); } catch (_) { /* the settings copy is enough */ }
 }
 
-export function endingScreen({ epilogue = [] } = {}) {
+export function endingScreen() {
   const s = app.state;
   const e = endingOf(s.ending);
   rememberEnding(s);
   audio.mood(e.mood || "wonder");
   sfx("ending");
   buzz([30, 60, 30]);
-  const text = prose(e);
-  const parts = text.length ? text : epilogue;
+  const parts = prose(e);
   announce("The end. " + (e.title || e.name || ""));
   const shards = Object.entries(s.shards || {});
   return h("section", { class: "ending" },
@@ -44,7 +44,8 @@ export function endingScreen({ epilogue = [] } = {}) {
         fact("Candor", s.candor || 0), fact("Strings", s.strings || 0),
         fact("Steps taken", s.turn || 0)),
       h("div", { class: "ending-actions" },
-        h("button", { type: "button", class: "btn btn-main btn-wide", text: "Begin again", onclick: () => go("create") }),
+        s.ending === "death" ? null : h("button", { type: "button", class: "btn btn-main btn-wide", id: "stay", text: "Stay in the Vale a while", onclick: () => go("story", { restored: true }) }),
+        h("button", { type: "button", class: "btn btn-wide" + (s.ending === "death" ? " btn-main" : ""), text: "Begin a new journey", onclick: () => go("create") }),
         h("button", { type: "button", class: "btn btn-wide", onclick: () => openGallery() }, ico("star"), "Endings found"),
         h("button", { type: "button", class: "btn btn-quiet btn-wide", text: "Return to the title", onclick: () => go("title") }))));
 }
@@ -52,6 +53,7 @@ const fact = (k, v) => h("div", null, h("dt", { text: k }), h("dd", { text: v })
 
 export async function openGallery() {
   const list = all();
+  if ((app.settings.endings || {}).death) list.push(DEATH);
   const found = { ...(app.settings.endings || {}) };
   try { for (const g of (store.getGallery ? await store.getGallery() : [])) found[g.ending] = true; } catch (_) { /* settings copy */ }
   const count = list.filter((e) => found[e.id]).length;

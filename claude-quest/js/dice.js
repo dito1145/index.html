@@ -7,7 +7,7 @@ const cache = new Map();
 // parse(expr) -> {expr, ok, n, sides, bonus, terms:[{n,sides,sign}], avg, max}
 export function parse(expr) {
   const text = typeof expr === "number" && Number.isFinite(expr) ? String(Math.round(expr)) : expr;
-  if (typeof text !== "string" || text.length > 60) return empty(String(text).slice(0, 60));
+  if (typeof text !== "string" || text.length > 60) return empty(typeof text === "string" ? text.slice(0, 60) : "");
   const hit = cache.get(text);
   if (hit) return hit;
   const out = read(text);

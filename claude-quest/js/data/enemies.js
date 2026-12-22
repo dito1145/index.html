@@ -268,7 +268,7 @@ const list = [
   }),
 
   foe({
-    id: "molten_ooze", name: "Molten Ooze", level: 4, hp: 42, ac: 11, atk: 5, dc: 13, init: -2, size: "large",
+    id: "molten_ooze", name: "Molten Ooze", level: 4, hp: 38, ac: 11, atk: 5, dc: 13, init: -2, size: "large",
     art: "ooze", tint: "#e8792c", resist: ["slash", "acid"], vulnerable: ["cold"], immune: ["fire", "poison"], xp: 75, gold: [6, 24],
     text: "A pour that nobody was watching. It has swallowed a wheelbarrow, a lunch pail and, you hope, no one's hand.",
     loot: [{ id: "slag_glass", chance: 0.7 }, { id: "old_coin", chance: 0.4 }, { id: "fire_flask", chance: 0.2 }],
@@ -276,52 +276,52 @@ const list = [
       mv("slap", "Slow Slap", "A limb the size of a mattress peels off the floor and leans in your direction.",
         { weight: 4, dice: "2d8+1", dmgType: "fire" }),
       mv("spread", "Spread Out", "It goes flat and wide, and the floor starts to shine. Soon there will be fewer places to stand.",
-        { weight: 3, type: "save", save: "dex", dice: "2d6", dmgType: "fire", half: true, apply: [you("burning", 3)], cooldown: 3 }),
+        { weight: 3, type: "save", save: "dex", dice: "2d6", dmgType: "fire", half: true, apply: [you("burning", 2)], cooldown: 3 }),
       mv("crust", "Grow a Crust", "Its skin darkens and creaks as it cools. That shell will take some breaking. Cold makes it brittle.",
-        { weight: 2, type: "buff", apply: [self("shielded", 3, 14)], cooldown: 4 }),
+        { weight: 2, type: "buff", apply: [self("shielded", 3, 10)], cooldown: 4 }),
       mv("bud", "Bud", "A lump on its side has grown a pair of eyes, and the eyes have found you.",
-        { weight: 3, type: "summon", summon: "slag_imp", when: "bloodied", cooldown: 9 })
+        { weight: 3, type: "summon", summon: "slag_imp", when: "bloodied", cooldown: 12 })
     ]
   }),
 
   foe({
-    id: "overseer_vast", name: "Overseer Vast", level: 6, hp: 150, ac: 15, atk: 7, dc: 14, init: 1, size: "large",
-    art: "knight", tint: "#b5852f", resist: ["fire", "blunt"], vulnerable: ["bolt", "cold"], boss: true, xp: 420, gold: [90, 130],
+    id: "overseer_vast", name: "Overseer Vast", level: 6, hp: 145, ac: 13, atk: 7, dc: 14, init: 1, size: "large",
+    art: "knight", tint: "#b5852f", resist: ["fire"], vulnerable: ["bolt", "cold"], boss: true, xp: 420, gold: [90, 130],
     text: "Strapped into a brass walking-frame built for lifting engines. Has a pocket watch in each hand of it. Keeps saying the word 'productivity' as if it were a person who had been hurt.",
     loot: [{ id: "slagmail", chance: 1 }, { id: "greater_healing_potion", chance: 0.6 }],
     moves: [
       mv("press", "Drop Press", "The frame's right arm ratchets up, one tooth at a time. When the ticking stops, it falls.",
         { weight: 4, dice: "3d8+4", dmgType: "blunt" }),
       mv("dock", "Dock Your Pay", "The Overseer licks a pencil and opens the ledger to your name. You feel your arms get heavier as the line is written.",
-        { weight: 3, type: "save", save: "wis", dice: "2d8", dmgType: "mind", half: true, apply: [you("weakened", 2)], cooldown: 3 }),
+        { weight: 3, type: "save", save: "wis", dice: "2d8", dmgType: "mind", half: true, apply: [you("weakened", 1)], cooldown: 3 }),
       mv("flue", "Open the Flue", "A chain is pulled. Somewhere above you a hatch squeals, and the whole ceiling takes a breath. Guard now.",
-        { weight: 3, type: "save", save: "dex", dice: "5d8", dmgType: "fire", half: true, apply: [you("burning", 2)], cooldown: 4 }),
+        { weight: 3, type: "save", save: "dex", dice: "4d8", dmgType: "fire", half: true, apply: [you("burning", 2)], cooldown: 4 }),
       mv("shift", "Call the Next Shift", "The Overseer blows a brass whistle at the stairs. Boots answer it, though not quickly.",
-        { weight: 3, type: "summon", summon: "furnace_guard", cooldown: 6 }),
+        { weight: 2, type: "summon", summon: "strike_breaker", cooldown: 9 }),
       mv("overtime", "Mandatory Overtime", "The frame's safety valve is being tied down with a necktie. Everything on it starts to shake. Burst it before it settles.",
-        { weight: 6, type: "buff", apply: [self("shielded", 3, 24), self("blessed", 3)], when: "bloodied", cooldown: 5 }),
+        { weight: 6, type: "buff", apply: [self("shielded", 3, 16), self("blessed", 3)], when: "bloodied", cooldown: 5 }),
       mv("severance", "Severance", "Both arms spread to their full reach. The Overseer says, quite formally, that your services are no longer required.",
-        { weight: 4, dice: "2d10+3", dmgType: "slash", hits: 2, when: "bloodied", cooldown: 3 })
+        { weight: 4, dice: "2d8+2", dmgType: "slash", hits: 2, when: "bloodied", cooldown: 3 })
     ]
   }),
 
   foe({
-    id: "wrath_of_cinder", name: "The Wrath of Cinder", level: 7, hp: 172, ac: 14, atk: 7, dc: 15, init: 4, size: "huge",
-    art: "drake", tint: "#ff5a1f", resist: ["slash", "pierce"], vulnerable: ["cold", "mind"], immune: ["fire", "poison"],
+    id: "wrath_of_cinder", name: "The Wrath of Cinder", level: 7, hp: 172, ac: 13, atk: 7, dc: 15, init: 4, size: "huge",
+    art: "drake", tint: "#ff5a1f", resist: ["slash"], vulnerable: ["cold", "mind"], immune: ["fire", "poison"],
     boss: true, xp: 480, gold: [60, 100],
     text: "Forty years of swallowed words, set alight. It took the shape of the drake on the foundry's crest because that was the last thing everyone looked at before they went in. It is right about so much.",
-    loot: [{ id: "ember_blade", chance: 1 }, { id: "greater_healing_potion", chance: 0.5 }],
+    loot: [{ id: "greater_healing_potion", chance: 1 }, { id: "scroll_of_storm", chance: 0.6 }],
     moves: [
       mv("rake", "Righteous Claw", "It rears, and for a second its claws look exactly like picket signs.",
         { weight: 4, dice: "4d8+2", dmgType: "fire" }),
       mv("grievance", "Read the Grievances", "It opens its mouth and forty years of names begin to come out. You will want to agree. Hold on to yourself.",
         { weight: 3, type: "save", save: "wis", dice: "3d8", dmgType: "mind", half: true, apply: [you("marked", 3)], cooldown: 3 }),
       mv("inhale", "Take the Air", "The flames all lean toward it. Your next breath comes up empty. It is feeding, and it stops if you make it stop.",
-        { weight: 3, type: "heal", dice: "4d8", cooldown: 5 }),
+        { weight: 3, type: "heal", dice: "4d8", cooldown: 6 }),
       mv("white_heat", "White Heat", "It goes silent and the red goes out of it. White is worse. Get behind something, or be something people get behind.",
         { weight: 4, type: "save", save: "dex", dice: "6d8", dmgType: "fire", half: true, apply: [you("burning", 3)], cooldown: 4 }),
       mv("everyone", "Everyone Who Ever", "It is not looking at you any more. It is looking at everyone who ever did this, and you are standing where they stood.",
-        { weight: 5, dice: "2d8+1", dmgType: "fire", hits: 3, when: "bloodied", cooldown: 3 })
+        { weight: 5, dice: "2d6+1", dmgType: "fire", hits: 3, when: "bloodied", cooldown: 3 })
     ]
   }),
 
@@ -361,7 +361,7 @@ const list = [
     id: "bell_wraith", name: "Bell Wraith", level: 4, hp: 34, ac: 13, atk: 5, dc: 13, init: 2,
     art: "wraith", tint: "#8fb0a6", resist: ["slash", "pierce"], vulnerable: ["force", "radiant"], immune: ["thunder", "poison"],
     xp: 80, gold: [6, 18],
-    text: "The ringer of Saint Orrin's. The bell went down first and the ringer followed the rope. Has not missed an hour since.",
+    text: "Ninety years of ringing, worn into the shape of the ringer like a coat on a hook. Nobody is in there. It has not missed an hour.",
     loot: [{ id: "wet_hymnal", chance: 0.4 }, { id: "scroll_of_light", chance: 0.1 }],
     moves: [
       mv("rope", "Rope's End", "It loops the bell rope round one fist and lets the knotted end swing.",
@@ -392,7 +392,7 @@ const list = [
     id: "choir_of_the_drowned", name: "Choir of the Drowned", level: 5, hp: 48, ac: 12, atk: 5, dc: 14, init: 0, size: "large",
     art: "drowned", tint: "#6b86a8", resist: ["cold", "pierce"], vulnerable: ["thunder", "radiant"], immune: ["poison"], xp: 95, gold: [10, 24],
     text: "Nine voices in one tangle of robes. The altos have been flat for ninety years, and nobody has had the heart to say.",
-    loot: [{ id: "wet_hymnal", chance: 0.9 }, { id: "candle_of_orrin", chance: 0.08 }, { id: "healing_potion", chance: 0.25 }],
+    loot: [{ id: "wet_hymnal", chance: 0.9 }, { id: "healing_potion", chance: 0.25 }],
     moves: [
       mv("hands", "Processional", "They come up the aisle toward you in step. There is no room in the aisle for you.",
         { weight: 4, dice: "1d8+2", dmgType: "cold", hits: 2 }),
@@ -422,8 +422,8 @@ const list = [
     id: "the_unburied", name: "The Unburied", level: 6, hp: 152, ac: 13, atk: 6, dc: 14, init: -1, size: "large",
     art: "drowned", tint: "#3d6670", resist: ["cold", "shadow"], vulnerable: ["radiant", "fire"], immune: ["poison"],
     boss: true, xp: 420, gold: [70, 110],
-    text: "Everyone the town could not bear to bury, holding on to each other so tightly that they have become one thing. It is wearing eleven wedding rings. It thinks you have come to take one.",
-    loot: [{ id: "diving_mantle", chance: 1 }, { id: "greater_healing_potion", chance: 0.6 }],
+    text: "Sixteen labourers who drowned under the wall they built, holding on to each other so tightly that they have become one thing. It is wearing eleven wedding rings. Nobody ever wrote to the wives.",
+    loot: [{ id: "binding_thread", chance: 1 }, { id: "greater_healing_potion", chance: 0.6 }],
     moves: [
       mv("hands", "Heavy Hands", "Four arms lift, none of them a matching pair. They have been under water a long time and they weigh what water weighs.",
         { weight: 4, dice: "3d8+4", dmgType: "blunt" }),
@@ -441,7 +441,7 @@ const list = [
   }),
 
   foe({
-    id: "grief_tide", name: "The Grief Tide", level: 7, hp: 172, ac: 13, atk: 7, dc: 15, init: 3, size: "huge",
+    id: "grief_tide", name: "The Grief Tide", level: 7, hp: 184, ac: 14, atk: 7, dc: 15, init: 3, size: "huge",
     art: "wraith", tint: "#2f5f9a", resist: ["cold", "slash", "blunt"], vulnerable: ["bolt", "force"], immune: ["poison"],
     boss: true, xp: 480, gold: [50, 90],
     text: "Ninety years of weeping has a weight, and a shape, and tonight it is standing up. In the crest of it there is a kitchen table, laid for one more than the family.",
@@ -450,7 +450,7 @@ const list = [
       mv("breaker", "Breaker", "It climbs up out of itself, higher than the chapel roof, and the top begins to curl.",
         { weight: 4, dice: "4d8+2", dmgType: "cold" }),
       mv("undertow", "Undertow", "The water round your knees changes its mind and starts to go the other way. Your footing is next.",
-        { weight: 3, type: "save", save: "str", dice: "3d8", dmgType: "cold", half: true, apply: [you("slowed", 2)], cooldown: 3 }),
+        { weight: 3, type: "save", save: "str", dice: "4d8", dmgType: "cold", half: true, apply: [you("slowed", 2)], cooldown: 2 }),
       mv("voice", "The Voice You Miss", "It is trying on voices. It has found one that makes you turn round, and you do not even know whose it is.",
         { weight: 3, type: "save", save: "wis", dice: "3d8", dmgType: "mind", half: true, apply: [you("frightened", 2)], cooldown: 3 }),
       mv("slack", "Slack Water", "The surface goes flat as glass. Blows will slide off it now. Use the lull to mend, because the sea always comes back.",
@@ -509,7 +509,7 @@ const list = [
     id: "forgotten_self", name: "A Self You Forgot", level: 5, hp: 44, ac: 13, atk: 6, dc: 14, init: 3,
     art: "mirror", tint: "#a9a2c9", resist: ["mind", "shadow"], vulnerable: ["radiant", "thunder"], xp: 95, gold: [6, 20],
     text: "It has your hands and somebody else's opinions. It lived a whole life in your head and would like to know why you were the one who got to wake up.",
-    loot: [{ id: "mirror_shard", chance: 0.1 }, { id: "healing_potion", chance: 0.3 }],
+    loot: [{ id: "moth_dust", chance: 0.3 }, { id: "healing_potion", chance: 0.3 }],
     moves: [
       mv("swing", "Your Swing, Older", "It shifts its weight exactly the way you do, half a second before you do.",
         { weight: 4, dice: "2d8+3", dmgType: "slash" }),
@@ -524,7 +524,7 @@ const list = [
     id: "silence_warden", name: "Silence Warden", level: 5, hp: 45, ac: 14, atk: 6, dc: 14, init: 2,
     art: "statue", tint: "#6d7486", resist: ["mind", "shadow"], vulnerable: ["thunder"], immune: ["poison"], xp: 95, gold: [10, 26],
     text: "Felt soles, no mouth, one raised finger. It has never once lost its temper, which is worse.",
-    loot: [{ id: "scroll_of_storm", chance: 0.1 }, { id: "quiet_knife", chance: 0.05 }, { id: "healing_potion", chance: 0.25 }],
+    loot: [{ id: "scroll_of_storm", chance: 0.1 }, { id: "healing_potion", chance: 0.25 }],
     moves: [
       mv("shush", "Raised Finger", "One finger goes to where lips would be. In a moment you will find that quick things have become difficult.",
         { weight: 3, type: "save", save: "int", dice: "2d6", dmgType: "mind", half: true, apply: [you("slowed", 2)], cooldown: 2 }),
@@ -546,19 +546,19 @@ const list = [
       mv("quote", "Quote You", "It turns to a page, clears its throat and finds something you said when you thought no one was keeping it.",
         { weight: 3, type: "save", save: "wis", dice: "3d8", dmgType: "mind", half: true, apply: [you("weakened", 2)], cooldown: 3 }),
       mv("predict", "Predict", "It says your next move aloud, politely, so that you can hear how obvious it was. Do the other thing.",
-        { weight: 3, type: "buff", apply: [self("shielded", 2, 18), self("blessed", 2)], cooldown: 4 }),
+        { weight: 3, type: "buff", apply: [self("shielded", 2, 14), self("blessed", 2)], cooldown: 4 }),
       mv("reflect", "Perfect Surface", "Its face goes smooth and you are looking at yourself looking worried. Anything you throw at that will be dulled. Wait it out.",
         { weight: 2, type: "buff", apply: [self("warded", 1), self("hidden", 2)], cooldown: 5 }),
       mv("crack", "Broken Glass", "A crack runs from its eye to its jaw, and it notices. Every splinter is lifting off and turning to point at you.",
-        { weight: 5, dice: "2d6+2", dmgType: "pierce", hits: 3, when: "bloodied", cooldown: 2 }),
+        { weight: 5, dice: "2d4+2", dmgType: "pierce", hits: 3, when: "bloodied", cooldown: 2 }),
       mv("unwritten", "Close the File", "It holds the folder in both hands and starts to fold it shut, and the edges of the room fold with it. Brace, or make it drop the thing.",
         { weight: 4, type: "save", save: "int", dice: "5d8", dmgType: "force", half: true, apply: [you("stunned", 1)], when: "bloodied", cooldown: 5 })
     ]
   }),
 
   foe({
-    id: "the_catalogue", name: "The Catalogue", level: 7, hp: 170, ac: 15, atk: 7, dc: 15, init: 0, size: "huge",
-    art: "golem", tint: "#b59b6b", resist: ["mind", "shadow", "pierce"], vulnerable: ["fire", "thunder"], immune: ["poison"],
+    id: "the_catalogue", name: "The Catalogue", level: 7, hp: 170, ac: 14, atk: 7, dc: 15, init: 0, size: "huge",
+    art: "golem", tint: "#b59b6b", resist: ["mind", "shadow"], vulnerable: ["fire", "thunder"], immune: ["poison"],
     boss: true, xp: 480, gold: [70, 110],
     text: "Nine storeys of drawers, stood up. It was built to make sure nothing was ever lost, and somewhere along the way it stopped asking whether the things wanted to be kept.",
     loot: [{ id: "quiet_knife", chance: 1 }, { id: "greater_healing_potion", chance: 0.5 }],
@@ -570,11 +570,11 @@ const list = [
       mv("shelve", "Shelve You", "Ladders slide in on both sides of you. There is a space on the shelf and it is precisely your size. Move, or break the ladders.",
         { weight: 3, type: "save", save: "str", dice: "3d8", dmgType: "force", half: true, apply: [you("stunned", 1)], cooldown: 5 }),
       mv("loose_pages", "Loose Pages", "A drawer labelled Correspondence is rattling. The letters want out.",
-        { weight: 3, type: "summon", summon: "paper_moth_swarm", cooldown: 5 }),
+        { weight: 3, type: "summon", summon: "paper_moth_swarm", cooldown: 7 }),
       mv("overdue", "Overdue", "A stamp the size of a cartwheel comes down out of the dark and hovers. The date on it is today.",
         { weight: 4, type: "save", save: "dex", dice: "6d8", dmgType: "force", half: true, apply: [you("marked", 2)], when: "bloodied", cooldown: 4 }),
       mv("reindex", "Re-index", "It is putting itself back in order, A to Z. Interrupt it around M.",
-        { weight: 4, type: "heal", dice: "4d8+4", when: "bloodied", cooldown: 5 })
+        { weight: 4, type: "heal", dice: "4d8", when: "bloodied", cooldown: 5 })
     ]
   }),
 
@@ -641,7 +641,7 @@ const list = [
   }),
 
   foe({
-    id: "vaelor", name: "Arch-Lich Vaelor", level: 9, hp: 214, ac: 15, atk: 8, dc: 16, init: 4,
+    id: "vaelor", name: "Arch-Lich Vaelor", level: 9, hp: 214, ac: 14, atk: 8, dc: 16, init: 4,
     art: "lich", tint: "#6a5a9e", resist: ["cold", "shadow", "pierce"], vulnerable: ["radiant"], immune: ["poison"],
     boss: true, xp: 600, gold: [0, 0],
     text: "He has set out two chairs. He witnessed every promise in the Vale and stood at the grave of each one. He made you so that he would never have to do it again, and he is very sorry about your knees.",
@@ -654,11 +654,11 @@ const list = [
       mv("hold", "Hold to Your Word", "Black thread is running from his fingers to your wrists. He draws it in gently, as one would a kite.",
         { weight: 3, type: "save", save: "str", dice: "3d8", dmgType: "force", half: true, apply: [you("stunned", 1)], cooldown: 5 }),
       mv("witness", "Call a Witness", "He asks the empty stair whether it saw what you did. Something on the stair did. It is coming down to say so.",
-        { weight: 2, type: "summon", summon: "oath_shade", cooldown: 6 }),
+        { weight: 2, type: "summon", summon: "oath_shade", cooldown: 8 }),
       mv("ledger", "The Weight of the Ledger", "He opens the book of every promise ever broken and turns it round so that you can see. Take cover. It is a heavy book.",
         { weight: 4, type: "save", save: "con", dice: "7d8", dmgType: "shadow", half: true, apply: [you("frightened", 2)], cooldown: 4 }),
       mv("composure", "Straighten His Cuffs", "He looks at the blood on his sleeve, apologises and folds the cuff over it. The wound is closing. Do not give him the moment.",
-        { weight: 5, type: "heal", dice: "6d8", when: "bloodied", cooldown: 6 })
+        { weight: 5, type: "heal", dice: "5d8", when: "bloodied", cooldown: 6 })
     ]
   }),
 
