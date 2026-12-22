@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>The Sundered Oath</title>
+  <meta name="theme-color" content="#120d0c">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sundered Oath">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="hud safe-x">
+      <div class="flex items-center gap-2">
+        <div class="min-w-0 flex-1">
+          <h1 id="hud-name" class="title truncate text-lg leading-tight">The Sundered Oath</h1>
+          <p id="hud-sub" class="muted truncate text-xs">An oath is broken. The eclipse is coming.</p>
+        </div>
+        <button id="sheet-open" type="button" class="btn shrink-0 px-4" aria-haspopup="dialog" aria-controls="drawer" aria-expanded="false">Sheet</button>
+      </div>
+      <div id="hud-stats" class="mt-2 flex items-center gap-1.5" hidden>
+        <p id="hud-location" class="location min-w-0 flex-1 truncate"></p>
+        <span class="pill pill-hp"><b>HP</b> <span id="hud-hp"></span></span>
+        <span class="pill"><b>AC</b> <span id="hud-ac"></span></span>
+        <span class="pill pill-gold"><b>GP</b> <span id="hud-gold"></span></span>
+      </div>
+      <p id="key-banner" class="banner banner-warn mt-2" role="alert" hidden>
+        No API key: add ANTHROPIC_API_KEY to .env and restart the server.
+      </p>
+    </header>
+
+    <main id="scroller" class="scroller safe-x">
+      <div id="start" class="mx-auto w-full max-w-xl space-y-4 py-4" hidden>
+        <p class="narration text-center">Vaelor has branded your soul. Three Anchor Shards can break him, and the Blood Eclipse will not wait.</p>
+        <div id="start-roster"></div>
+      </div>
+      <div id="feed" class="mx-auto w-full max-w-xl space-y-3 py-3" aria-live="polite"></div>
+    </main>
+
+    <footer class="actionbar">
+      <div id="error" class="banner banner-error safe-margin mb-2 flex items-center gap-2" role="alert" hidden>
+        <span id="error-text" class="min-w-0 flex-1"></span>
+        <button id="error-close" type="button" class="btn btn-quiet shrink-0 px-3">Dismiss</button>
+      </div>
+      <div id="chips" class="chips" aria-label="Quick actions"></div>
+      <form id="composer" class="safe-x flex items-end gap-2" autocomplete="off">
+        <label for="action" class="sr-only">What do you do?</label>
+        <textarea id="action" class="field min-w-0 flex-1" rows="1" maxlength="500" placeholder="What do you do?" enterkeyhint="send"></textarea>
+        <button id="send" type="submit" class="btn btn-primary shrink-0 px-4">Send</button>
+      </form>
+    </footer>
+
+    <div id="backdrop" class="backdrop" hidden></div>
+    <section id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" inert>
+      <div class="drawer-head safe-x">
+        <h2 id="drawer-title" class="title min-w-0 flex-1 truncate text-lg">Character Sheet</h2>
+        <button id="sheet-close" type="button" class="btn shrink-0 px-4">Close</button>
+      </div>
+      <div id="drawer-body" class="drawer-body safe-x">
+        <div id="sheet"></div>
+        <div id="drawer-roster"></div>
+      </div>
+    </section>
+
+    <div id="toasts" class="toasts" aria-hidden="true"></div>
+  </div>
+
+  <!-- Moved by app.js between the start screen and the drawer. -->
+  <template id="roster-template">
+    <div id="roster" class="space-y-4">
+      <form id="new-form" class="panel space-y-3" autocomplete="off">
+        <h3 class="heading">New Character</h3>
+        <label class="block">
+          <span class="label">Name</span>
+          <input id="new-name" class="field w-full" type="text" maxlength="40" required autocapitalize="words">
+        </label>
+        <label class="block">
+          <span class="label">Species</span>
+          <select id="new-species" class="field w-full" required></select>
+          <span id="species-desc" class="muted mt-1 block text-sm"></span>
+        </label>
+        <label class="block">
+          <span class="label">Class</span>
+          <select id="new-class" class="field w-full" required></select>
+          <span id="class-desc" class="muted mt-1 block text-sm"></span>
+        </label>
+        <p id="new-error" class="banner banner-error" role="alert" hidden></p>
+        <button id="new-submit" type="submit" class="btn btn-primary w-full">Swear the Oath</button>
+      </form>
+      <div class="panel space-y-2">
+        <h3 class="heading">Saved Adventures</h3>
+        <ul id="saves" class="space-y-2"></ul>
+      </div>
+    </div>
+  </template>
+</body>
+</html>
