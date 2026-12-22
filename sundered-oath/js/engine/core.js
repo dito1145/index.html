@@ -130,6 +130,9 @@ function testKey(s, k, v) {
     case "level": return h.level >= num(v);
     case "cls": return arr(v).includes(h.cls);
     case "species": return arr(v).includes(h.species);
+    case "echo": return arr(v).includes(h.echo);
+    case "flaw": return arr(v).includes(h.flaw);
+    case "vow": return !!h.vow === !!v;
     case "has": return itemQty(h, v) > 0;
     case "gold": return h.gold >= num(v);
     case "threat": return s.threat >= num(v);

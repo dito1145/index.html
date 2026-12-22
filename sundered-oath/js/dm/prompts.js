@@ -6,6 +6,7 @@ import { BIBLE, NPCS, COMPANIONS } from "../data/world.js";
 import { ABILITIES } from "../data/abilities.js";
 import { ITEMS } from "../data/items.js";
 import { ENEMIES } from "../data/enemies.js";
+import { ECHOES, FLAWS } from "../data/origins.js";
 
 export const STATS = ["str", "dex", "con", "int", "wis", "cha"];
 export const SKILL_STAT = {
@@ -211,6 +212,9 @@ function heroBlock(d, { full = true } = {}) {
   const lines = [
     `${safe(h.name, 40)}, level ${h.level} ${pretty(h.species)} ${pretty(h.cls)}, HP ${h.hp}/${h.maxHp}, ${h.gold} gold`,
   ];
+  // Written or picked by the player when the hero was made. The vow is their own words, so it is cleaned like any typed text.
+  const kept = [h.vow ? `Swore once, unasked: "${safe(h.vow, 130)}"` : "", lookup(FLAWS, h.flaw) ? `Fault: ${lookup(FLAWS, h.flaw).name}` : "", lookup(ECHOES, h.echo) ? `Knows by heart: ${lookup(ECHOES, h.echo).name}` : ""].filter(Boolean);
+  if (kept.length) lines.push(kept.join(". "));
   if (h.conditions?.length) lines.push(`Conditions: ${list(h.conditions.map((c) => pretty(c.id)))}`);
   if (full) {
     lines.push(STATS.map((s) => `${s} ${h.stats[s]}`).join(" "));

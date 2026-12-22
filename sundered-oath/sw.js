@@ -1,7 +1,7 @@
 // Full offline play. Everything the game needs is cached when this installs.
 // Change VERSION with every release: a new version gets a new cache and the old one is removed.
 // test/ui.mjs fails if FILES and the folder disagree.
-const VERSION = "2026-12-22.1";
+const VERSION = "2026-12-22.2";
 const CACHE = "sundered-oath-" + VERSION;
 
 const FILES = [
@@ -24,6 +24,7 @@ const FILES = [
   "./js/data/classes.js",
   "./js/data/enemies.js",
   "./js/data/items.js",
+  "./js/data/origins.js",
   "./js/data/species.js",
   "./js/data/world.js",
   "./js/dm/fallback.js",
@@ -44,6 +45,7 @@ const FILES = [
   "./js/story/hollow.js",
   "./js/story/hub.js",
   "./js/story/index.js",
+  "./js/ui/bones.js",
   "./js/ui/combat.js",
   "./js/ui/core.js",
   "./js/ui/create.js",
@@ -62,6 +64,7 @@ const FILES = [
   "./js/ui/settings.js",
   "./js/ui/story.js",
   "./js/ui/title.js",
+  "./js/ui/voice.js",
 ];
 
 self.addEventListener("install", (event) => {

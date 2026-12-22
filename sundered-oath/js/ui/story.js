@@ -1,5 +1,5 @@
 // The story screen: a picture, the page, the choices, and a line where you can type anything.
-import { app, engine, commit, go, draw, ico, sfx, buzz, audio, toast, announce, report, npcOf, abilityOf, narrateAloud, hush, platform, isCalm } from "./core.js";
+import { app, engine, commit, go, draw, ico, sfx, buzz, audio, toast, announce, report, npcOf, abilityOf, hush, platform, isCalm } from "./core.js";
 import { h, pic, signed, clamp, wait, sheet } from "./dom.js";
 import { crack } from "./glyphs.js";
 import { createHud } from "./hud.js";
@@ -10,6 +10,7 @@ import { openDrawer, openMarket } from "./drawer.js";
 import { openSettings, offerLive } from "./settings.js";
 import { playText, cancelled, reason, closingWords, remember } from "./dmlink.js";
 import { levelUps } from "./level.js";
+import { cast, narrateAloud, voiceButton, voiceSlot } from "./voice.js";
 import { SCENES } from "../story/index.js";
 
 const DRAFT = "cq.draft";
@@ -24,7 +25,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
   let live = null; // AbortController while the live DM is working
   let quiet = null; // and while it tells the end of a fight
 
-  const hud = createHud({ onSheet: () => openDrawer("self", refresh), onMenu: () => openSettings() });
+  const hud = createHud({ onSheet: () => openDrawer("self", refresh), onMenu: () => openSettings(), voice: voiceSlot(() => passage([...page.children].filter((n) => n.classList.contains("beat")).pop()), { id: "voice", label: "Hear this page again", className: "hud-btn" }) });
   const stage = h("div", { class: "stage" });
   const page = h("div", { class: "page", id: "page" });
   const list = h("div", { class: "choices", id: "choices" });
@@ -55,6 +56,21 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
       pic(draw("npcPortrait", id), "speaker-face"),
       h("span", null, h("b", { text: n.name }), n.role ? h("small", { text: n.role }) : null));
   };
+
+  // ------------------------------------------------------------ hearing it
+  /** What a beat says, in the voices that say it. What just happened belongs to whoever you were with before. */
+  let met = view.speaker;
+  function passage(beat) {
+    if (!beat) return null;
+    const lines = [];
+    for (const p of beat.querySelectorAll("p[data-prose]")) lines.push(...cast(p.textContent, p.closest(".aftermath") ? beat.dataset.before : beat.dataset.speaker));
+    return { text: lines };
+  }
+  function hearing(beat, before = view.speaker) {
+    beat.dataset.speaker = view.speaker || "";
+    beat.dataset.before = before || "";
+    beat.append(voiceButton({ say: () => passage(beat), label: "Hear this again", text: "Hear it again", className: "voice-line" }));
+  }
 
   /** A fresh page: what just happened, then the scene you are in now. */
   function openPage(all) {
@@ -92,12 +108,14 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     const chips = notices(after);
     if (chips) { pop(chips); box.append(chips); }
     if (restored) recall(box);
+    hearing(box, met);
+    met = view.speaker;
     page.append(box);
     scroller.scrollTop = 0;
     node.classList.remove("reading");
     const words = [...told, ...view.paragraphs].join("\n");
     announce(view.title + ". " + words);
-    narrateAloud(words);
+    if (!restored) narrateAloud(passage(box).text);
     show(box, restored);
   }
   /** Blows traded inside a fight belong to the combat screen, which plays them when it opens. */
@@ -148,11 +166,12 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     for (const t of told) beat.append(prose(t));
     const chips = notices(evs);
     if (chips) { pop(chips); beat.append(chips); }
+    if (told.length) hearing(beat);
     page.append(beat);
     trim();
     toBeat(beat);
     announce(told.join("\n"));
-    narrateAloud(told.join("\n"));
+    if (told.length) narrateAloud(passage(beat).text);
     show(beat, false);
     return beat;
   }

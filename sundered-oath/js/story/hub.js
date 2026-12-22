@@ -112,6 +112,7 @@ const opening = [
       when({ species: "stoneborn" }, `"This is the second stick," she says. She shows you the first. It didn't survive you.`),
       when({ species: "starling" }, `"There's a light on in you," she says, squinting, and taps her own collarbone. "About here. Were you expecting somebody?"`),
       when({ species: "hollowborn" }, `"You haven't got a shadow," she says. "Or it's late." You both look. It turns up a moment afterwards.`),
+      when({ vow: true }, `"You were talking, before the stick," she adds. "You said, '{vow}' Who were you telling?" You haven't the faintest idea.`),
       `"What do they call you?" The word gets there before the thinking does: {name}. You check your pockets for anything else that's yours. You have no pockets.`,
     ],
     choices: [
@@ -706,6 +707,7 @@ const inn = [
     text: [
       when(DREAM_ONE, `A long table, a lamp, two chairs. An old man in the far one is mending a cup, and he gets up when you come in. He'd be easier to hate if he hadn't done that.`),
       when(DREAM_ONE, `"I was oathkeeper here," says Vaelor. "If you had a promise to make, you came and made it in front of me. I witnessed thousands. Weddings, mostly. I could tell you how many held. But it's late, and you've had a day."`),
+      when(all(DREAM_ONE, { vow: true }), `"One came in a while ago with nobody attached to it," he says. "'{vow}' No witness and no name. I've put it on the shelf by the window, in case somebody calls for it." He doesn't look at you when he says so.`),
       when(DREAM_TWO, `The cup is mended. He has set it at your side of the table.`),
       when(DREAM_TWO, `"You settled one without asking me," says Vaelor. "I'm not angry. I was curious what you'd do. I made you able to be curious, so I could hardly complain."`),
       when(DREAM_THREE, `He's old tonight. The lamp shows more of him than he'd like.`),
@@ -787,6 +789,12 @@ const inn = [
       when({ cls: "dreamwalker" }, `"You look at people as if you've seen them asleep," she goes on. "I'd keep that to yourself."`),
       when({ cls: "beastbound" }, `"The cat hates everybody," she goes on. "The cat is on your foot."`),
       when({ cls: "chronicler" }, `"You're writing this down," she goes on. "No, carry on. It's one B."`),
+      when({ flaw: "needed" }, `"You've also moved that stool, picked up a glove and nearly paid for a stranger's soup," she says. "Nobody asked. I'd keep an eye on that. I know people who'd find it very useful."`),
+      when({ flaw: "why" }, `"And you've looked at my bag eleven times," she says. "You won't sleep now, will you? It's socks." You know that it isn't only socks. She knows that you know.`),
+      when({ flaw: "temper" }, `"And you're the patient kind," she says. "They're the ones I sit furthest from. I like to know where the edge is, and you people never know yourselves."`),
+      when({ flaw: "keeps" }, `"There's a bootlace in your pocket, two buttons, and something Garrick said to you on the way in," she says. "The buttons I'd hang on to."`),
+      when({ flaw: "alone" }, `"And you were going to stand," she says. "With a chair there. You'd have told me it was no trouble."`),
+      when({ flaw: "praise" }, `"You did that rather well, sitting down," she says. She watches you be pleased about it. "Oh dear," says Sable, not unkindly.`),
       `"I'm between employers," she says. "You're between everything."`,
     ],
     choices: [

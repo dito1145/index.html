@@ -1,5 +1,6 @@
 // Settings, the live DM switch, saves and backups, and the About notice.
-import { app, store, platform, changeSettings, saved, go, resume, ico, sfx, toast, report, isCalm, audio, speciesOf, classOf, draw, narrateAloud, hush } from "./core.js";
+import { app, store, platform, changeSettings, saved, go, resume, ico, sfx, toast, report, isCalm, audio, speciesOf, classOf, draw, hush } from "./core.js";
+import { sayAloud } from "./voice.js";
 import { h, pic, sheet, ask } from "./dom.js";
 import { connect, setLive, forgetKey, inArtifact, savedKey } from "./dmlink.js";
 import * as storyIndex from "../story/index.js";
@@ -37,6 +38,18 @@ function segments(label, options, value, onPick) {
       input.addEventListener("change", () => { sfx("tap"); onPick(v); });
       return h("span", { class: "seg-item" }, input, h("label", { for: name + v, text }));
     })));
+}
+
+/** The voice controls, shared by Settings and the title's Listen sheet. sample is said when a change needs hearing. */
+export function voiceSettings(sample = "") {
+  const s = app.settings;
+  if (!("speechSynthesis" in globalThis || inArtifact())) return [h("p", { class: "note", text: "This browser has no voice to read with." })];
+  const hear = (text) => { if (text) sayAloud(text); };
+  return [
+    toggle("Read every page aloud", inArtifact() ? "In Claude's voices, or this device's own where those are missing." : "In this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) hear(sample); else hush(); }),
+    toggle("A voice for each person", "The people you meet sound different from the story.", s.castVoices, (v) => { changeSettings({ castVoices: v }); hear(sample && `"Are you dead?" asks Tamsin.`); }),
+    segments("Reading speed", [[0.85, "Slow"], [1, "Normal"], [1.2, "Quick"]], s.voiceRate, (v) => { changeSettings({ voiceRate: v }); hear(sample && "This is how fast I'll go."); }),
+  ];
 }
 
 const group = (title, ...kids) => h("section", { class: "set-group" }, h("h3", { text: title }), kids);
@@ -121,7 +134,7 @@ function saveList(host, { onOpen } = {}) {
     host.replaceChildren(...saves.map((s) => {
       const here = app.state && app.state.id === s.id;
       const open = h("button", { type: "button", class: "save-open" },
-        pic(draw("portrait", { species: s.species, cls: s.cls, seed: s.id, expression: "calm" }), "save-face"),
+        pic(draw("portrait", { species: s.species, cls: s.cls, seed: s.id, look: s.look, expression: "calm" }), "save-face"),
         h("span", { class: "save-text" },
           h("b", { text: s.name + (here ? " (playing now)" : "") }),
           h("span", { text: "Level " + s.level + " " + speciesOf(s.species).name + " " + classOf(s.cls).name }),
@@ -212,8 +225,8 @@ export function openSettings() {
         slider("Volume", s.volume, (v, done) => { s.volume = v; audio.setVolume(v); if (done) { changeSettings({ volume: v }); sfx("coin"); } }),
         toggle("Music", "", s.music, (v) => changeSettings({ music: v })),
         toggle("Sound effects", "", s.sfx, (v) => changeSettings({ sfx: v })),
-        "speechSynthesis" in globalThis || inArtifact() ? toggle("Read the story aloud", "Uses this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) narrateAloud("The lantern is lit."); else hush(); }) : null,
         "vibrate" in navigator ? toggle("Vibration", "", s.haptics, (v) => changeSettings({ haptics: v })) : null),
+      group("Voice", voiceSettings("The lantern is lit.")),
       group("Dice",
         toggle("Roll by hand", "The die waits for a tap or a flick on story checks.", s.handRoll, (v) => changeSettings({ handRoll: v })),
         toggle("Fast dice", "Quick rolls that never wait for you.", s.fastDice, (v) => changeSettings({ fastDice: v })),

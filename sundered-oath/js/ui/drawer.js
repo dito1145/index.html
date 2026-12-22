@@ -5,6 +5,7 @@ import { moon } from "./glyphs.js";
 import { STATS, abilityGlyph, explainAbility, condRow, itemGlyph, itemLine, explainItem, usesText, threatWords, heroUses, vital } from "./info.js";
 import { xpNext, xpShare, face } from "./hud.js";
 import { levelUps } from "./level.js";
+import { ECHOES, FLAWS } from "../data/origins.js";
 
 const SKILL_STAT = {
   athletics: "str", acrobatics: "dex", stealth: "dex", sleight: "dex", arcana: "int", history: "int", investigation: "int", nature: "int", religion: "int",
@@ -69,6 +70,8 @@ function selfPanel(repaint, box, onChange) {
   const hero = s.hero;
   const d = engine.derived(hero);
   const next = xpNext(hero);
+  const echo = ECHOES.find((x) => x.id === hero.echo);
+  const flaw = FLAWS.find((x) => x.id === hero.flaw);
   const uses = new Map(heroUses(s).map((u) => [u.id || (u.ability && u.ability.id), u]));
   const active = hero.abilities.filter((id) => abilityOf(id).action !== "none");
   const passive = hero.abilities.filter((id) => abilityOf(id).action === "none");
@@ -80,6 +83,8 @@ function selfPanel(repaint, box, onChange) {
     s.pendingLevels > 0 && !s.combat ? h("button", { type: "button", class: "btn btn-main btn-wide", id: "level-now", onclick: async () => { box.close(); await levelUps(); if (onChange) onChange(); } }, ico("star"), "Take level " + (hero.level + 1)) : null,
     h("div", { class: "vitals" }, vital("Armour", d.ac), vital("To hit", signed(d.attack)), vital("Save DC", d.saveDc), vital("Hit dice", (hero.hitDice ?? 0) + "/" + hero.level)),
     h("div", { class: "stats" }, Object.keys(STATS).map((k) => h("div", { class: "stat" }, h("span", { text: STATS[k] }), h("b", { text: signed(d.mods[k]) }), h("small", { text: hero.stats[k] + ((hero.saves || []).includes(k) ? ", save " + signed((d.saves && d.saves[k]) ?? d.mods[k] + d.prof) : "") })))),
+    hero.vow ? h("blockquote", { class: "self-vow", text: hero.vow }) : null,
+    echo || flaw ? h("p", { class: "note self-made", text: [echo ? "By heart: " + echo.name + "." : "", flaw ? "The crack: " + flaw.name + "." : ""].filter(Boolean).join(" ") }) : null,
     hero.conditions.length ? sub("On you now") : null,
     hero.conditions.length ? h("ul", { class: "cond-list" }, hero.conditions.map((c) => condRow(c.id, c))) : null,
     sub("Abilities"),

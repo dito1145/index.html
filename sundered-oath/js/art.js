@@ -763,6 +763,7 @@ const LOOKS = {
   hollowborn: { skin: ['#e8e0d4', '#d4d8dc', '#e4ccc0'], hair: ['#5a5468', '#241e30'], iris: '#8ff0e0', kind: 'hollow' },
 };
 const CLASS_LOOK = {
+  linen: '#7c7466',
   fighter: '#a34a3a', barbarian: '#b5502c', rogue: '#4a5568', ranger: '#4f7a4c', monk: '#d0913c', paladin: '#e0c070', cleric: '#d8d0b8', druid: '#6a8a3c', bard: '#b8487a', wizard: '#4a62b8',
   sorcerer: '#d8573a', warlock: '#6a3f94', tinker: '#b07a3a', oathbinder: '#7a8494', stormcaller: '#4a94c4', witchblade: '#8a2f58', runesmith: '#c0683a', dreamwalker: '#8f7ac8', beastbound: '#8a6844', chronicler: '#3f8a80',
 };
@@ -934,6 +935,8 @@ const plate = (c, f, x = 0) => lit('M80 92Q96 88 106 98Q114 108 112 122H84Q78 10
 const star4 = (x, y, q, f) => P(`M${x} ${y - q}Q${x} ${y} ${x + q} ${y}Q${x} ${y} ${x} ${y + q}Q${x} ${y} ${x - q} ${y}Q${x} ${y} ${x} ${y - q}Z`, f);
 const collar = (f, e) => lit('M69 82Q82 84 88 90L70 116L61 114Q70 98 69 82Z', f, e, -1.4, 0.8);
 const GARB = {
+  // before there is a calling: a plain shift
+  linen: (c, k) => ['', P(TORSO, c.lg(light(k, 0.35), dark(k, 0.3))) + shirt(light(k, 0.55)) + both(L('M80 96Q88 104 90 124', dark(k, 0.2), 1.4, op(0.6)))],
   fighter: (c, k) => [L('M98 96L112 52', '#3a2c30', 7) + L('M99 71L116 76', '#c9a45a', 5) + C(112.5, 49, 4.4, '#e0c078'), both(plate(c, STEEL)) + both(collar(k, light(k, 0.5))) + both(L('M94 93Q101 95 106 100', k, 3))],
   barbarian: (c, k, o) => [L('M20 104L8 44', '#4a3228', 6) + lit('M-2 56Q-6 34 6 28Q12 40 24 42Q20 58 8 60Z', '#7e8896', '#dfe6ee', -1.4, 1), P(TORSO, c.lg(o.skin, dark(o.skin, 0.4))) + both(lit('M72 86Q84 82 96 88Q112 94 116 116L108 111L106 120L99 111L94 119L89 109L83 114L82 103L75 104L77 95Z', '#7a5a40', '#d8b48a', -1.8, 1) + L('M88 94L92 101M98 97L101 105M106 104L108 110', '#4a3428', 1.6)) + L('M34 92L78 124', dark(k, 0.4), 7) + L('M34 92L78 124', k, 4) + C(49, 103, 3.4, '#e0c078')],
   rogue: (c, k) => [lit('M60 4C30 4 24 36 28 60Q28 82 14 98H106Q92 82 92 60C96 36 90 4 60 4Z', c.lg(k, dark(k, 0.5)), light(k, 0.5), -2.2, 0.8) + P('M60 12C38 12 32 38 35 60Q36 76 30 90H90Q84 76 85 60C88 38 82 12 60 12Z', '#0f0c18'), P('M34 90Q46 84 52 84L62 116L44 124H10Q12 100 34 90Z', dark(k, 0.35)) + lit('M86 90Q74 84 68 84L60 118L72 124H110Q108 100 86 90Z', k, light(k, 0.5), -1.4, 1) + L('M20 104L44 122M100 104L78 122', '#1a1420', 4) + L('M30 111L34 106M90 111L86 106', '#c9a45a', 3)],
@@ -973,13 +976,34 @@ function bust(c, o) {
   return s + place(head.front) + (o.over ?? '');
 }
 
-/** The hero. species and cls may be ids or data records; seed varies skin and hair. */
-export function portrait({ species = 'wakened', cls = 'fighter', seed = 1, expression = 'neutral', skin, bg = true } = {}) {
+// What a face can be made of. Heads that are masks, scales, feathers or stone only choose their colour.
+const EYES = ['#5a8f7a', '#4a3428', '#7a94c8', '#8a6a3a', '#5fb89a', '#c98a3a', '#8a7ae0', '#c8505a'];
+const STYLES = ['short', 'swept', 'tousled', 'curly', 'bob', 'long', 'braid', 'bun', 'topknot', 'undercut', 'bald'];
+const HAIRS = ['#1c1620', '#3a2622', '#6a3a26', '#a8542c', '#c99a58', '#e8d9a8', '#b9b3b0', '#f2eef0', '#b8487a', '#3f8a80', '#4a62b8'];
+const BEARDS = ['', 'moustache', 'goatee', 'full', 'big'];
+const uniq = (l) => [...new Set(l)];
+/** The choices for one people: {skin, hair, style, eyes} lists and whether a beard will grow. look = an index into each. */
+export function lookOptions(species) {
+  const sp = Object.hasOwn(LOOKS, species) ? species : 'human', look = LOOKS[sp], given = SPECIES.find((v) => v.id === sp)?.look?.skin;
+  const grown = look.styles?.some((v) => STYLES.includes(v)), plain = !look.kind || look.kind === 'wakened';
+  return {
+    skin: look.kind === 'hollow' || look.kind === 'raven' ? look.skin : uniq([look.skin[0], ...(Array.isArray(given) ? given : [])]),
+    hair: look.hair && look.styles?.[0] !== 'flame' ? uniq([...look.hair, ...HAIRS]) : [],
+    style: plain && look.styles ? uniq([...look.styles, ...(grown ? STYLES : [])]) : [],
+    eyes: uniq([look.iris, ...EYES]),
+    beard: plain && grown ? BEARDS : [],
+  };
+}
+const nth = (list, i, other) => (Number.isInteger(i) && i >= 0 && list.length ? list[i % list.length] : other);
+
+/** The hero. species and cls may be ids or data records; seed varies skin and hair, look settles them (see lookOptions). */
+export function portrait({ species = 'wakened', cls = 'fighter', seed = 1, expression = 'neutral', skin, look, bg = true } = {}) {
   const spRec = typeof species === 'object' && species ? species : null, clRec = typeof cls === 'object' && cls ? cls : null;
   const sp = Object.hasOwn(LOOKS, spRec?.id ?? species) ? spRec?.id ?? species : 'human', cl = Object.hasOwn(GARB, clRec?.id ?? cls) ? clRec?.id ?? cls : 'fighter';
   const mood = Object.hasOwn(MOODS, expression) ? expression : 'neutral';
-  const c = ctx(`p${sp}|${cl}|${seed}|${mood}|${skin}|${bg}`);
-  return c.out(120, 120, heroBust(c, sp, cl, seed, mood, { skin, bg, color: clRec?.color, skins: spRec?.look?.skin }), 'art art-portrait');
+  const lk = typeof look === 'object' && look ? look : null, key = lk ? ['skin', 'hair', 'style', 'eyes', 'beard'].map((k) => Number(lk[k]) || 0).join('.') : '';
+  const c = ctx(`p${sp}|${cl}|${seed}|${mood}|${skin}|${bg}|${key}`);
+  return c.out(120, 120, heroBust(c, sp, cl, seed, mood, { skin, bg, lk, color: clRec?.color, skins: spRec?.look?.skin }), 'art art-portrait');
 }
 function heroBust(c, sp, cl, seed, mood, x = {}) {
   const look = LOOKS[sp], r = rnd(`${sp}${seed}`), color = hex(x.color ?? CLASSES.find((v) => v.id === cl)?.color, CLASS_LOOK[cl]);
@@ -988,11 +1012,14 @@ function heroBust(c, sp, cl, seed, mood, x = {}) {
   const skins = look.kind === 'hollow' || look.kind === 'raven' ? look.skin : [look.skin[0], ...(Array.isArray(given) ? given : []).map((v) => hex(v, '')).filter(Boolean)];
   const first = String(seed) === '1' || seed === 0;
   const pick = (l) => (first ? l[0] : r.pick(l));
-  const col = hex(x.skin, pick(skins)), hair = pick(look.hair ?? ['#2a2030']), style = pick(look.styles ?? ['short']);
-  const wantsBeard = r() < (look.beard ?? 0);
+  const own = x.lk, may = own ? lookOptions(sp) : null, tint = pick(skins), dye = pick(look.hair ?? ['#2a2030']), cut = pick(look.styles ?? ['short']), roll = r();
+  const col = hex(x.skin, own ? nth(may.skin.map((v) => hex(v, '')).filter(Boolean), own.skin, tint) : tint), hair = own ? nth(may.hair, own.hair, dye) : dye, style = own ? nth(may.style, own.style, cut) : cut;
+  const iris = own ? nth(may.eyes, own.eyes, look.iris) : look.iris;
+  const wild = roll < (look.beard ?? 0) ? (look.bigBeard ? 'big' : r.pick(['full', 'goatee', 'moustache'])) : '';
+  const whiskers = own && Number.isInteger(own.beard) ? nth(may.beard, own.beard, '') : wild;
   const garb = GARB[cl](c, color, { skin: col });
   const over = cl === 'tinker' && !look.kind ? L('M40 34Q60 26 80 34', '#4a3024', 4) + both(C(68.5, 31, 6.6, '#c99a4a') + C(68.5, 31, 4.6, '#2f6a70') + P('M65 30Q68 26.5 71 28L67 34Z', '#c8fff0', op(0.8))) : '';
-  const o = { ...look, skin: col, hair, style, mood: MOODS[mood], color, garb, over: over ? G(over, `transform="translate(0 ${n1((look.dy ?? 0) * 0.9)})"`) : '', bg: x.bg, beard: wantsBeard ? (look.bigBeard ? 'big' : r.pick(['full', 'goatee', 'moustache'])) : '' };
+  const o = { ...look, skin: col, hair, style, mood: MOODS[mood], color, garb, over: over ? G(over, `transform="translate(0 ${n1((look.dy ?? 0) * 0.9)})"`) : '', bg: x.bg, beard: whiskers, iris };
   if (look.kind === 'wakened') { o.kind = ''; o.marks = 'seams'; o.mood = mood === 'neutral' ? MOODS.kind : o.mood; o.eye = 1.12; }
   if (look.halo) o.garb = [L(arc(60, 46, 38, -2.6, 1.9), '#e8e4ff', 2.6, op(0.75)) + garb[0], garb[1]];
   return bust(c, o);
@@ -1393,7 +1420,7 @@ const FOES = {
     let s = c.glow(100, 92, 98, 94, p.l, 0.45) + P('M60 176L46 190H154L140 176Z', gold) + L('M154 189L141 177', '#fff4d8', 2);
     s += E(103, 88, 73, 93, '#fff4d8') + E(100, 89, 73, 93, gold) + E(100, 89, 63, 82, '#1a1428') + E(100, 89, 59, 78, c.lg('#e4ecf8', mix(p.t, '#3a3a66', 0.7), 1, 0, 0, 1));
     const hero = o.hero && typeof o.hero === 'object' ? o.hero : {}, sp = Object.hasOwn(LOOKS, hero.species) ? hero.species : 'wakened', cl = Object.hasOwn(GARB, hero.cls) ? hero.cls : 'fighter';
-    const inside = G(heroBust(c, sp, cl, hero.seed ?? 1, p.dying ? 'sad' : p.hurt ? 'hurt' : 'determined', { bg: false, skin: hero.skin }), 'transform="translate(182 6) scale(-1.36 1.36)"');
+    const inside = G(heroBust(c, sp, cl, hero.seed ?? 1, p.dying ? 'sad' : p.hurt ? 'hurt' : 'determined', { bg: false, skin: hero.skin, lk: hero.look }), 'transform="translate(182 6) scale(-1.36 1.36)"');
     s += `<g ${c.clip('M41 89A59 78 0 1 1 159 89A59 78 0 1 1 41 89Z')}>${inside}${E(100, 89, 60, 79, c.lg(p.l, mix(p.t, '#2a2a5a', 0.7)), op(0.42))}${P('M70 10L30 110V160L104 10ZM116 10L60 170H76L128 10Z', '#ffffff', op(0.16))}</g>`;
     // your eyes, but not your look
     s += p.look(89, 74, 7, 4, 0.45, '#eaf4ff') + p.look(111, 74, 7, 4, 0.45, '#eaf4ff');

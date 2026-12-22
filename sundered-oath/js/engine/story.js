@@ -29,12 +29,13 @@ export function fillText(s, text) {
   const names = {
     name: () => s.hero.name,
     species: () => ((db.species.get(s.hero.species) || {}).name || s.hero.species || "stranger").toLowerCase(),
+    vow: () => s.hero.vow || "",
     class: () => ((db.classes.get(s.hero.cls) || {}).name || s.hero.cls || "wanderer").toLowerCase(),
   };
   return text
     .replace(/\b([Aa]) \{(species|class)\}/g, (_, a, k) => (/^[aeiou]/.test(names[k]()) ? a + "n" : a) + " " + names[k]())
     .replace(/(^|[.!?]["']? )\{(species|class)\}/g, (_, lead, k) => lead + names[k]()[0].toUpperCase() + names[k]().slice(1))
-    .replace(/\{(name|species|class)\}/g, (_, k) => names[k]());
+    .replace(/\{(name|species|class|vow)\}/g, (_, k) => names[k]());
 }
 
 const say = (ctx, text) => {
@@ -527,8 +528,8 @@ export function levelUp(state, { ability, stat } = {}) {
 
 // ---------------------------------------------------------------- a new game
 
-export function createGame({ name, species, cls, seed, id, hardcore } = {}) {
-  const hero = previewHero({ name, species, cls });
+export function createGame({ seed, id, hardcore, ...who } = {}) {
+  const hero = previewHero(who);
   const s = BLANK();
   s.seed = toSeed(seed === undefined || seed === null ? hero.name + hero.species + hero.cls : seed);
   s.rng = s.seed;

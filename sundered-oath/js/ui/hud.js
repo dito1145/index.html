@@ -14,11 +14,11 @@ export const xpNext = (hero) => (hero.level >= 10 ? null : XP[hero.level]);
 
 export function face(hero, seed, hurt = false) {
   const low = hero.hp / hero.maxHp;
-  return pic(draw("portrait", { species: hero.species, cls: hero.cls, seed, expression: hurt || low < 0.35 ? "hurt" : "calm" }));
+  return pic(draw("portrait", { species: hero.species, cls: hero.cls, seed, look: hero.look, expression: hurt || low < 0.35 ? "hurt" : "calm" }));
 }
 
 /** Builds the HUD. update(state) repaints only what changed. */
-export function createHud({ onSheet, onMenu }) {
+export function createHud({ onSheet, onMenu, voice }) {
   const portrait = h("span", { class: "hud-face" });
   const badge = h("span", { class: "hud-badge", hidden: true });
   const hpText = h("b");
@@ -35,13 +35,13 @@ export function createHud({ onSheet, onMenu }) {
       h("span", { class: "hud-xp", "aria-hidden": "true" }, xpFill)));
   const moonButton = h("button", { type: "button", class: "hud-btn", id: "open-threat", onclick: () => { sfx("tap"); explainThreat(); } }, moonBox);
   const purse = h("span", { class: "hud-gold" }, ico("coin"), gold);
-  const node = h("header", { class: "hud" }, who, purse, moonButton,
+  const node = h("header", { class: "hud" }, who, purse, voice || null, moonButton,
     h("button", { type: "button", class: "hud-btn", id: "open-menu", "aria-label": "Settings", onclick: () => { sfx("tap"); onMenu(); } }, ico("gear")));
   let key = "";
   let threat = -1;
   function update(state) {
     const hero = state.hero;
-    const nextKey = [hero.species, hero.cls, state.id, hero.hp / hero.maxHp < 0.35].join();
+    const nextKey = [hero.species, hero.cls, state.id, JSON.stringify(hero.look), hero.hp / hero.maxHp < 0.35].join();
     if (nextKey !== key) { key = nextKey; portrait.replaceChildren(face(hero, state.id)); }
     const share = clamp(hero.hp / hero.maxHp, 0, 1);
     node.classList.toggle("low", share < 0.35);

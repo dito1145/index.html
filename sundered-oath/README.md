@@ -15,6 +15,8 @@ iPhones may clear a website's saved data after a week without a visit unless it 
 
 ## What is in it
 
+- The hero is made from nothing: a body, a face, a calling, six scores thrown with real dice, something known by heart, a promise, a fault and a name. The promise comes back later in the story. Kevin is there ready made for anyone in a hurry.
+- Any page can be read aloud, and heard again, from the story or from Listen on the title page. People sound different from the story. It uses the device's own voice, so how good it sounds depends on the device.
 - 219 written scenes, 20 species, 20 classes, 365 abilities, 40 enemies and 8 endings.
 - Real d20 rolls, turn-based fights, and a threat clock that moves when you do.
 - Art and music are generated in code. There are no image or audio downloads apart from the icons.

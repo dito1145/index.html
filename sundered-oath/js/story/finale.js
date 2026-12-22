@@ -572,12 +572,16 @@ export default [
       { if: not(any(flag("hollow_read_making"), flag("asked_lullabies"))), text: `You had wondered.` },
       { if: flag("hollow_read_making"), text: `You knew that. It's different, hearing it.` },
       `"Then I asked you for one word, and you asked me why, and I pressed harder. I think about that. There was a noise like a plate going, and nobody on the table. You might have said goodbye."`,
+      { if: { vow: true }, text: `"You did say something," he adds. "Not to me. I heard it go past. '{vow}' It's the only promise I ever witnessed that nobody had asked for. I've two columns, you know. Kept and broken. I never knew where to put it."` },
       { if: flag("hollow_wrote_page"), text: `"You put a full stop on my sentence," he adds. "I'd been years trying to finish it."` },
       { if: all(flag("read_file"), not(flag("hollow_wrote_page"))), text: `Your file has the goat in it, and the pears. It doesn't say who was singing.` },
       { if: all(not(flag("read_file")), not(flag("hollow_wrote_page")), not(shard("cinder", "bargained"))), text: `Nobody has told you a story about when you were small before. You suppose you were small.` },
       { if: all(not(flag("read_file")), not(flag("hollow_wrote_page")), shard("cinder", "bargained")), text: `You feel about for the part of you that minds. It's in Emberfall, keeping an oven warm.` },
     ],
     choices: [
+      { id: "vow_kept", label: "\"I kept it.\"", if: all({ vow: true }, not(flag("fin_vow"))), once: true, do: [flag("fin_vow")], text: `He looks at you the way you'd look at a clock that had struck thirteen and been right. "Nobody made you," says Vaelor. "No," you say. He looks for his pen, and finds it, and then doesn't seem to want it.` },
+      { id: "vow_broke", label: "\"I broke it.\"", if: all({ vow: true }, not(flag("fin_vow"))), once: true, do: [flag("fin_vow")], text: `"I broke it," you say. "When?" You tell him when. He waits for the rest of it, and there isn't any. You're still sitting there. "And you came to tell me so," he says slowly. In all his ledgers there's no mark for that.` },
+      { id: "vow_yet", label: "\"I don't know yet.\"", if: all({ vow: true }, not(flag("fin_vow"))), once: true, do: [flag("fin_vow")], text: `"No," says Vaelor, after a moment. "No, you wouldn't, would you? You aren't finished." He says it as if somebody had shown him the far side of a coin he'd been carrying for years.` },
       {
         id: "both", label: "\"I'm sorry I left. I would still ask why.\"", once: true, approach: "honest",
         check: { skill: "persuasion", dc: 17, tags: ["truth", "heal"], adv: any({ candor: 8 }, flag("fin_salt")) },

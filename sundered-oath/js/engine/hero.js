@@ -2,9 +2,10 @@
 import { arr, clamp, isObj, num, cleanText, own } from "./util.js";
 import { db, STATS, SKILL_STAT, BAL, XP, MAX_LEVEL, profAt, scaled } from "./data.js";
 import { parse, average } from "../dice.js";
+import { makeRng } from "../rng.js";
 
 export const modOf = (score) => Math.floor((num(score, 10) - 10) / 2);
-const ARRAY = [15, 14, 13, 12, 10, 8];
+export const STANDARD = Object.freeze([15, 14, 13, 12, 10, 8]);
 export const SLOT_NAMES = ["weapon", "armor", "charm"];
 
 export function slotOf(item) {
@@ -125,12 +126,50 @@ export function derived(hero) {
 }
 
 const NAME_MAX = 24;
-export function previewHero({ name, species, cls } = {}) {
+const VOW_MAX = 120;
+const COMMON = ["perception", "history", "survival", "medicine", "athletics", "arcana"]; // for someone who knew it all already
+
+/**
+ * Six scores the old way: four six-sided dice each, the lowest left out. A hopeless hand is thrown again, by the old
+ * rule: nothing above 13, or modifiers that add up to nothing.
+ */
+export function rollScores(seed) {
+  const rng = makeRng(seed);
+  for (let hand = 0; ; hand++) {
+    const throws = STATS.map(() => {
+      const dice = [0, 0, 0, 0].map(() => rng.int(6));
+      const drop = dice.indexOf(Math.min(...dice));
+      return { dice, drop, total: dice.reduce((a, b) => a + b, 0) - dice[drop] };
+    });
+    const totals = throws.map((t) => t.total);
+    const hopeless = Math.max(...totals) <= 13 || totals.reduce((a, b) => a + modOf(b), 0) <= 0;
+    if (!hopeless || hand > 50) return throws;
+  }
+}
+
+// All six, each a score four dice could show, or none of them.
+const fairScores = (scores) => isObj(scores) && STATS.every((s) => Number.isInteger(own(scores, s)) && scores[s] >= 3 && scores[s] <= 18);
+
+const LOOK = ["skin", "hair", "style", "eyes", "beard"];
+function cleanLook(look) {
+  if (!isObj(look)) return null;
+  const out = {};
+  for (const k of LOOK) if (Number.isInteger(own(look, k)) && look[k] >= 0 && look[k] < 64) out[k] = look[k];
+  return Object.keys(out).length ? out : null;
+}
+function cleanVow(vow) {
+  const text = cleanText(vow, VOW_MAX).replace(/["\u201c\u201d]/g, "");
+  return !text ? "" : /[.!?]$/.test(text) ? text : text + ".";
+}
+
+/** A new hero. Only name, species and cls are needed; scores, echo, vow, flaw and look come from making one by hand. */
+export function previewHero({ name, species, cls, scores, echo, vow, flaw, look } = {}) {
   const sp = db.species.get(species) || db.species.values().next().value || { id: "wakened", bonus: {}, skills: [], traits: [] };
   const cl = db.classes.get(cls) || db.classes.values().next().value || { id: "fighter", stats: STATS, saves: [], skills: [], start: [], gear: [], hitDie: 8 };
   const stats = {};
   const order = [...new Set([...arr(cl.stats), ...STATS])].filter((s) => STATS.includes(s));
-  order.forEach((s, i) => (stats[s] = ARRAY[i]));
+  order.forEach((s, i) => (stats[s] = STANDARD[i]));
+  if (fairScores(scores)) for (const s of STATS) stats[s] = scores[s];
   for (const s of STATS) stats[s] = clamp(stats[s] + num(own(sp.bonus, s)), 3, 20);
   const hero = {
     name: cleanText(name, NAME_MAX) || "Kevin",
@@ -159,6 +198,18 @@ export function previewHero({ name, species, cls } = {}) {
     const slot = slotOf(item);
     if (slot && !hero.gear[slot]) hero.gear[slot] = id;
   }
+  const known = db.echoes.get(echo);
+  if (known) {
+    hero.echo = known.id;
+    const extra = [...new Set([...arr(known.skills), ...arr(known.spare), ...COMMON])].filter((s) => s in SKILL_STAT && !hero.skills.includes(s));
+    hero.skills.push(...extra.slice(0, 2));
+    for (const g of arr(known.items)) if (db.items.has(g.id)) addItem(hero, g.id, num(g.qty, 1));
+  }
+  if (db.flaws.has(flaw)) hero.flaw = flaw;
+  const sworn = cleanVow(vow);
+  if (sworn) hero.vow = sworn;
+  const seen = cleanLook(look);
+  if (seen) hero.look = seen;
   hero.maxHp = maxHpOf(hero);
   hero.hp = hero.maxHp;
   return hero;

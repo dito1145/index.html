@@ -1,7 +1,9 @@
 // What the phone can do, behind wrappers that answer null or false when it cannot.
 //
-//   speak(text, { voice, rate }) -> Promise<boolean>   true once it was read aloud to the end
-//   stopSpeaking(), onSpeaking((speaking) => ...)
+//   speak(text or [{ text, voice, pitch }], { voice, rate }) -> Promise<boolean>   true once it was read aloud to the end
+//   stopSpeaking(), onSpeaking((speaking) => ...), isSpeaking(), speechTrouble() -> why the last one failed, or ""
+//   canSpeak() -> Promise<boolean>
+//   soundSlot(element, (on) => ...) -> Promise<boolean>   true where Claude draws its own sound button over the element
 //   dictation({ onPartial, onFinal, onState }) -> Promise<{ start, stop, active } | null>
 //       ask for it when the page loads, then call start() straight from the tap
 //   haptic("tap" | "roll" | "success" | "fail" | "crit" | "hit" | "level" | ms | [ms, ...]) -> boolean
@@ -37,6 +39,10 @@ export function resetPlatform() {
   speakingListeners.clear();
   reading = 0;
   readAloudRefused = false;
+  speaking = false;
+  trouble = "";
+  listening = false;
+  slotListener = null;
 }
 
 // ---------------------------------------------------------------- speech
@@ -50,14 +56,43 @@ const speakingListeners = new Set();
 let reading = 0;              // the number of the current reading; older ones stop when it moves on
 let readAloudRefused = false; // the viewer switched reading aloud off: do not route around that
 
+let speaking = false;
+let trouble = "";
+export const isSpeaking = () => speaking;
+export const speechTrouble = () => trouble;
+const hasBrowserVoice = () => !!host().speechSynthesis && typeof host().SpeechSynthesisUtterance === "function";
+
+export async function canSpeak() {
+  if (readAloudRefused) return false;
+  if (isArtifact() && await capability("tts")) return true;
+  return hasBrowserVoice();
+}
+
+// On phones Claude draws the sound button itself, and nothing is heard until it is pressed.
+let slotListener = null;
+let listening = false;
+export async function soundSlot(element, onChange) {
+  slotListener = element ? onChange ?? null : null;
+  const tts = await capability("tts");
+  if (!tts?.soundButton) return false;
+  try {
+    if (!listening && tts.onSound) {
+      listening = true;
+      tts.onSound((e) => { if (e.drawn) slotListener?.(!!e.on); });
+    }
+    return await tts.soundButton(element, { tone: "dark" }) === true;
+  } catch { return false; }
+}
+
 export function onSpeaking(listener) {
   speakingListeners.add(listener);
   return () => speakingListeners.delete(listener);
 }
 
-function tell(speaking) {
+function tell(on) {
+  speaking = on;
   for (const listener of [...speakingListeners]) {
-    try { listener(speaking); } catch { /* not our problem */ }
+    try { listener(on); } catch { /* not our problem */ }
   }
 }
 
@@ -82,14 +117,22 @@ export function splitSpeech(text, max) {
 }
 
 export async function speak(text, { voice, rate } = {}) {
-  const words = String(text ?? "").slice(0, MAX_SPOKEN).trim();
-  if (!words || readAloudRefused) return false;
+  let room = MAX_SPOKEN;
+  const parts = (Array.isArray(text) ? text : [{ text }]).map((part) => {
+    const words = String(part?.text ?? "").slice(0, room).trim();
+    room -= words.length;
+    return { ...part, text: words };
+  }).filter((part) => part.text);
+  if (!parts.length) return false;
+  if (readAloudRefused) { trouble = "not_granted"; return false; }
   const mine = ++reading;
+  trouble = "";
   tell(true);
   try {
-    const tts = await within(capability("tts"), TTS_WAIT_MS);
+    // Outside Claude nothing is awaited first: some browsers only speak straight from the tap.
+    const tts = isArtifact() ? await within(capability("tts"), TTS_WAIT_MS) : null;
     if (mine !== reading) return false;
-    return tts ? await speakWithClaude(tts, words, { voice, rate }) : await speakWithBrowser(words, { rate, mine });
+    return tts ? await speakWithClaude(tts, parts, { voice, rate, mine }) : await speakWithBrowser(parts, { rate, mine });
   } catch {
     return false;
   } finally {
@@ -97,33 +140,35 @@ export async function speak(text, { voice, rate } = {}) {
   }
 }
 
-async function speakWithClaude(tts, words, { voice, rate }) {
+async function speakWithClaude(tts, parts, { voice, rate, mine }) {
   const options = {};
   if (voice) options.voice = voice;
   if (rate) options.rate = rate;
-  const lines = splitSpeech(words, LINE_CHARS);
+  const lines = parts.flatMap((part) => splitSpeech(part.text, LINE_CHARS).map((line) => (part.voice ? { text: line, voice: part.voice } : { text: line }))).slice(0, 100);
   try {
-    await tts.speak(lines.length === 1 ? lines[0] : lines.map((line) => ({ text: line })), options);
+    await tts.speak(lines.length === 1 && !lines[0].voice ? lines[0].text : lines, options);
     return true;
   } catch (err) {
     if (err?.code === "not_granted") readAloudRefused = true;
+    if (mine === reading) trouble = err?.code === "stopped" ? err.reason || "" : err?.code || "upstream_error";
     return false;
   }
 }
 
-async function speakWithBrowser(words, { rate, mine }) {
+async function speakWithBrowser(parts, { rate, mine }) {
   const synth = host().speechSynthesis;
   const Utterance = host().SpeechSynthesisUtterance;
-  if (!synth || typeof Utterance !== "function") return false;
+  if (!synth || typeof Utterance !== "function") { trouble = "unavailable"; return false; }
   synth.cancel();
-  for (const piece of splitSpeech(words, UTTERANCE_CHARS)) {
+  for (const { piece, pitch } of parts.flatMap((part) => splitSpeech(part.text, UTTERANCE_CHARS).map((piece) => ({ piece, pitch: part.pitch })))) {
     if (mine !== reading) return false;
     const spoken = await new Promise((resolve) => {
       const utterance = new Utterance(piece);
       utterance.lang = "en";
       if (rate) utterance.rate = rate;
+      if (pitch) utterance.pitch = pitch;
       utterance.onend = () => resolve(true);
-      utterance.onerror = () => resolve(false);
+      utterance.onerror = (event) => { if (mine === reading) trouble = event?.error === "not-allowed" ? "no_gesture" : "upstream_error"; resolve(false); };
       synth.speak(utterance);
     });
     if (!spoken) return false;

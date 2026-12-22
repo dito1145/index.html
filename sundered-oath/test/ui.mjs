@@ -1,4 +1,4 @@
-// Drives the real interface in Chromium: node test/ui.mjs [--shots=folder]
+// Drives the real interface in Chromium: node test/ui.mjs [phone small desk pieces voice offline] [--shots=folder]
 // Needs Playwright, either in node_modules or installed globally.
 import http from "node:http";
 import fs from "node:fs";
@@ -34,16 +34,17 @@ const failures = [];
 const check = (ok, what) => { if (ok) passed++; else { failures.push(what); console.log("  FAIL " + what); } };
 const browser = await chromium.launch();
 
-async function visit({ w, h, workers = "block", calm = false }) {
+async function visit({ w, h, workers = "block", calm = false, before }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w < 900, isMobile: w < 900, serviceWorkers: workers, reducedMotion: calm ? "reduce" : "no-preference" });
   const page = await context.newPage();
+  if (before) await page.addInitScript(before);
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error" || (m.type() === "warning" && !/Service Worker registration blocked/.test(m.text()))) errors.push(m.text()); });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", (r) => { if (r.status() >= 400) errors.push(r.status() + " " + r.url()); });
   await page.goto(HOME);
-  await page.waitForSelector("#quick-start");
+  await page.waitForSelector("#new-journey");
   return { context, page, errors };
 }
 const shot = (page, name) => (shots ? page.screenshot({ path: path.join(shots, "ui-" + name + ".png") }) : null);
@@ -112,20 +113,71 @@ async function fight(page) {
   return turns;
 }
 
+/** The shortest way in: Kevin, as he was written. */
+async function asKevin(page) {
+  await page.click("#new-journey");
+  await page.waitForSelector(".maker[data-step=dark]");
+  await page.click("#fate");
+  await page.waitForSelector(".maker[data-step=sheet]");
+  await page.click("#onward");
+  await page.waitForSelector(".story");
+}
+
+/** Every step of the making, by hand, with a reload in the middle. */
+async function makeHero(page, w) {
+  const on = async (step) => { await page.waitForSelector(".maker[data-step=" + step + "]"); await layout(page, "making, " + step); await shot(page, "make-" + step + "-" + w); };
+  const next = () => page.click("#onward");
+  await page.click("#new-journey");
+  await on("dark"); await next();
+  await on("body"); await page.click("#surprise"); await next();
+  await on("face");
+  if (await page.$(".swatches .option:nth-child(2)")) await page.click(".swatches .option:nth-child(2)");
+  await next();
+  await on("calling"); await page.click("#surprise");
+  const made = await page.evaluate(() => JSON.parse(sessionStorage.getItem("cq.making")).draft);
+  await next();
+  await on("scores"); await next();
+  await page.waitForSelector(".throw.has");
+  await page.waitForFunction(() => !document.querySelector("#fate").disabled);
+  await page.click("#fate");
+  await page.waitForSelector(".weight", { timeout: 15000 });
+  await layout(page, "making, weights");
+  const sizes = () => page.$$eval(".weight-n", (n) => n.map((x) => Number(x.textContent)));
+  const before = await sizes();
+  check(before.every((n) => n >= 3 && n <= 20), "six fair scores: " + before);
+  await page.click(".weight:nth-child(1)");
+  await page.click(".weight:nth-child(2)");
+  await page.waitForFunction(() => !document.querySelector("#onward").disabled);
+  const kept = await sizes();
+  await next();
+  await on("echo");
+  check(await page.getAttribute("#onward", "aria-disabled") === "true", "a thing known by heart has to be picked");
+  await page.click(".cards .option:nth-child(9)"); await next();
+  await on("vow"); await page.fill("#vow-own", "I'll say so when I'm lost"); await next();
+  await on("flaw"); await page.click(".cards .option:nth-child(4)");
+  await page.reload();
+  await page.click("#new-journey");
+  await on("flaw");
+  check(await page.getAttribute(".cards .option:nth-child(4)", "aria-checked") === "true", "a reload keeps the hero half made");
+  await next();
+  await on("name"); await page.fill("#hero-name", "Kevin"); await next();
+  await on("sheet");
+  await next();
+  await page.waitForSelector(".story");
+  await settle(page);
+  const hero = await page.evaluate(() => window.quest.state.hero);
+  check(hero.name === "Kevin", "the name chosen is the name used");
+  check(hero.species === made.species && hero.cls === made.cls && JSON.stringify(hero.look) === JSON.stringify(made.look), "the body, the calling and the face are the ones chosen");
+  check(["str", "dex", "con", "int", "wis", "cha"].every((k, i) => hero.stats[k] === kept[i]), "the scores are the ones thrown and traded");
+  check(hero.vow === "I'll say so when I'm lost." && hero.flaw === "keeps" && hero.echo === "asking", "the promise, the flaw and the echo are kept");
+}
+
 async function playthrough(w, h) {
   console.log(`${w} x ${h}`);
   const { context, page, errors } = await visit({ w, h });
   await layout(page, "title");
   await shot(page, "title-" + w);
-  await page.click("#new-journey");
-  await page.waitForSelector("#begin");
-  await page.click("#surprise");
-  await layout(page, "creation");
-  await page.fill("#hero-name", "Kevin");
-  await shot(page, "create-" + w);
-  await page.click("#begin");
-  await settle(page);
-  check((await state(page)).name === "Kevin", "the name chosen is the name used");
+  await makeHero(page, w);
   await layout(page, "first scene");
   await shot(page, "story-" + w);
 
@@ -213,7 +265,7 @@ async function playthrough(w, h) {
 async function setPieces() {
   console.log("market, level up, endings, saves");
   const { context, page, errors } = await visit({ w: 390, h: 844, calm: true });
-  await page.click("#quick-start");
+  await asKevin(page);
   await settle(page);
   const jump = (patch, screen, args) => page.evaluate(async ([p, to, a]) => {
     const core = await import(new URL("./js/ui/core.js", document.baseURI).href);
@@ -257,6 +309,77 @@ async function setPieces() {
   await context.close();
 }
 
+/** The voice, with a stand-in that writes down what it was asked to say. */
+async function voice() {
+  console.log("voice");
+  const { context, page, errors } = await visit({ w: 390, h: 844, calm: true, before: () => {
+    window.said = [];
+    window.hold = false;
+    let now = null;
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+      speak(u) { window.said.push([u.text, u.pitch, u.rate]); now = u; if (!window.hold) setTimeout(() => u.onend && u.onend(), 5); },
+      cancel() { const u = now; now = null; if (u && u.onerror) setTimeout(() => u.onerror({ error: "canceled" }), 1); },
+    } });
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; this.pitch = 1; this.rate = 1; };
+  } });
+  const said = () => page.evaluate(() => window.said.splice(0));
+  const quiet = () => page.waitForFunction(() => !document.body.classList.contains("speaking"));
+  await page.click("#hear-story");
+  await layout(page, "listen");
+  await quiet();
+  check((await said()).length >= 4, "the title reads how the story starts");
+  await page.click("dialog[open] .sheet-close");
+  await page.waitForSelector("dialog", { state: "detached" });
+  await asKevin(page);
+  await settle(page);
+  check(!(await said()).length, "nothing is read until it is asked for");
+  await page.click("#voice");
+  await quiet();
+  const first = await said();
+  check(first.map((x) => x[0]).join(" ").includes("gravel in your teeth"), "the speaker reads the page");
+  await page.click(".beat .voice-line");
+  await quiet();
+  check(JSON.stringify(await said()) === JSON.stringify(first), "a passage can be heard again, the same");
+  check(new Set(first.map((x) => x[1])).size > 1, "a person does not sound like the story");
+  await page.evaluate(() => { window.hold = true; });
+  await page.click("#voice");
+  await page.waitForSelector("body.speaking");
+  check(await page.getAttribute("#voice", "aria-label") === "Stop reading", "the speaker becomes a stop button");
+  await page.click("#voice");
+  await quiet();
+  check(true, "and it stops");
+  await page.evaluate(() => { window.hold = false; window.said.length = 0; });
+  await page.click("#open-menu");
+  await page.click("dialog[open] .set-row:has-text('Read every page aloud')");
+  await page.click("dialog[open] .set-row label:has-text('Quick')");
+  await quiet();
+  await page.click("dialog[open] .sheet-close");
+  await page.waitForSelector("dialog", { state: "detached" });
+  await said();
+  await page.click("[data-choice]");
+  await settle(page);
+  await quiet();
+  const next = await said();
+  check(next.length > 2 && next.every((x) => x[2] === 1.2), "with reading on, the next page is read at the chosen speed");
+  // Something risky, so there is a dice row on the page: the voice reads the story and not the arithmetic.
+  await page.fill("#say", "I climb the signpost to look around");
+  await page.click("#send");
+  for (let i = 0; i < 40 && !(await page.$(".beat:last-of-type .voice-line") && await page.$(".beat .said")); i++) {
+    const dialog = await page.$("dialog[open] .btn:last-of-type");
+    if (dialog) await dialog.click().catch(() => {});
+    else await page.mouse.click(195, 300);
+    await page.waitForTimeout(150);
+  }
+  await quiet();
+  await said();
+  await page.click("#voice");
+  await quiet();
+  const risky = await said();
+  check(risky.length && !risky.some((x) => /against DC|Natural \d/.test(x[0])), "the dice are not read out: " + JSON.stringify(risky.map((x) => x[0])).slice(0, 160));
+  check(!errors.length, "console: " + [...new Set(errors)].slice(0, 5).join(" | "));
+  await context.close();
+}
+
 async function offline() {
   console.log("offline");
   const listed = [...fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").matchAll(/"\.\/([^"]+)"/g)].map((m) => m[1]);
@@ -270,15 +393,16 @@ async function offline() {
   check(await page.evaluate(() => !!navigator.serviceWorker.controller), "the service worker takes over");
   await context.setOffline(true);
   await page.reload();
-  await page.waitForSelector("#quick-start");
-  await page.click("#quick-start");
+  await asKevin(page);
   await settle(page);
   check((await state(page)).screen === "story", "the game starts with no network");
   check(!errors.length, "console: " + [...new Set(errors)].slice(0, 5).join(" | "));
   await context.close();
 }
 
-for (const run of [() => playthrough(390, 844), () => playthrough(360, 640), () => playthrough(1024, 768), setPieces, offline]) {
+const RUNS = { phone: () => playthrough(390, 844), small: () => playthrough(360, 640), desk: () => playthrough(1024, 768), pieces: setPieces, voice, offline };
+const only = process.argv.slice(2).filter((a) => a in RUNS);
+for (const run of only.length ? only.map((name) => RUNS[name]) : Object.values(RUNS)) {
   try { await run(); } catch (error) { failures.push(error.message.split("\n").slice(0, 3).join(" ")); console.log("  FAIL " + error.message.split("\n").slice(0, 3).join(" ")); }
 }
 await browser.close();
