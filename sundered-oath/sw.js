@@ -1,7 +1,7 @@
 // Full offline play. Everything the game needs is cached when this installs.
 // Change VERSION with every release: a new version gets a new cache and the old one is removed.
 // test/ui.mjs fails if FILES and the folder disagree.
-const VERSION = "2026-12-22.3";
+const VERSION = "2026-12-22.4";
 const CACHE = "sundered-oath-" + VERSION;
 
 const FILES = [

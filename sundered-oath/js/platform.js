@@ -1,6 +1,6 @@
 // What the phone can do, behind wrappers that answer null or false when it cannot.
 //
-//   speak(text or [{ text, voice, pitch, para }], { voice, rate, device }) -> Promise<boolean>   true once it was read aloud to the end
+//   speak(text or [{ text, voice, para }], { voice, rate, device }) -> Promise<boolean>   true once it was read aloud to the end
 //   deviceVoices() -> English voices on this device, best first; onDeviceVoices(() => ...)
 //   stopSpeaking(), onSpeaking((speaking) => ...), isSpeaking(), speechTrouble() -> why the last one failed, or ""
 //   canSpeak() -> Promise<boolean>
@@ -158,7 +158,7 @@ async function speakWithClaude(tts, parts, { voice, rate, mine }) {
 
 // ---- the device's own voice
 
-const FRAGMENT = 26;          // shorter than this and it stays with its neighbour: a new voice for one word sounds broken
+const UNHURRIED = 0.85;       // a phone's voice at its normal speed is too quick for a story
 const tag = (lang) => String(lang || "").replace("_", "-").toLowerCase();
 const JOKES = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|espeak|compact/i;
 function goodness(voice, home) {
@@ -187,16 +187,13 @@ export function onDeviceVoices(listener) {
 }
 deviceVoices(); // asking once early is what makes some browsers load them
 
-/** Joins scraps of a paragraph to the line beside them, in the voice of whoever says more. */
-export function joinScraps(parts) {
+/** One voice reads a whole paragraph, so the lines that were split up for a cast go back together. */
+export function wholeParagraphs(parts) {
   const out = [];
   for (const part of parts) {
     const last = out[out.length - 1];
-    const together = last && part.para !== undefined && last.para === part.para;
-    if (together && (last.pitch === part.pitch || Math.min(last.text.length, part.text.length) <= FRAGMENT)) {
-      if (part.text.length > last.text.length) last.pitch = part.pitch;
-      last.text += " " + part.text;
-    } else out.push({ ...part });
+    if (last && part.para !== undefined && last.para === part.para) last.text += " " + part.text;
+    else out.push({ text: part.text, para: part.para });
   }
   return out;
 }
@@ -209,16 +206,15 @@ async function speakWithBrowser(parts, { rate, device, mine }) {
   if (synth.speaking || synth.pending) synth.cancel();
   const voices = deviceVoices();
   const voice = voices.find((v) => v.voiceURI === device) || voices[0];
-  const make = (piece, pitch) => {
+  const make = (piece) => {
     const utterance = new Utterance(piece);
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
-    if (rate) utterance.rate = rate;
-    if (pitch) utterance.pitch = pitch;
+    utterance.rate = (rate || 1) * UNHURRIED;
     return utterance;
   };
   // The whole passage is handed over at once, so there is no wait between one line and the next.
-  queued = joinScraps(parts).flatMap((part) => splitSpeech(part.text, UTTERANCE_CHARS).map((piece) => make(piece, part.pitch)));
+  queued = wholeParagraphs(parts).flatMap((part) => splitSpeech(part.text, UTTERANCE_CHARS)).map(make);
   const spoken = await new Promise((resolve) => {
     queued.forEach((utterance, i) => {
       utterance.onend = () => { if (i === queued.length - 1 || mine !== reading) resolve(true); };

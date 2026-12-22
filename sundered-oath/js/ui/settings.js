@@ -68,11 +68,11 @@ export function voiceSettings(sample = "") {
   const hear = (text) => { if (text) sayAloud(text); };
   return [
     toggle("Read every page aloud", inArtifact() ? "In Claude's voices, or this device's own where those are missing." : "In this device's own voice.", s.narrate, (v) => { changeSettings({ narrate: v }); if (v) hear(sample); else hush(); }),
-    toggle("A voice for each person", "The people you meet sound different from the story.", s.castVoices, (v) => { changeSettings({ castVoices: v }); hear(sample && `"Are you dead?" asks Tamsin.`); }),
+    inArtifact() && toggle("A voice for each person", "The people you meet sound different from the story.", s.castVoices, (v) => { changeSettings({ castVoices: v }); hear(sample && `"Are you dead?" asks Tamsin.`); }),
     segments("Reading speed", [[0.85, "Slow"], [1, "Normal"], [1.2, "Quick"]], s.voiceRate, (v) => { changeSettings({ voiceRate: v }); hear(sample && "This is how fast I'll go."); }),
     ...(inArtifact() ? [] : [
       voicePicker(s, hear),
-      h("p", { class: "note", text: "This is your device's own voice. If it sounds rough, search your phone's settings for \"text to speech\". Better voices can be chosen there." }),
+      h("p", { class: "note", text: "This is your device's own voice, so it is plainer than Claude's. Your phone may have better ones, in its settings under \"text to speech\"." }),
     ]),
   ];
 }

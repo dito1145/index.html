@@ -14,7 +14,7 @@ import {
 import { ALL_LINES, LINE_COUNT, matchIntent, offlineFreeText, similarity } from "../js/dm/fallback.js";
 import { cleanChoices, cleanDelta, cleanRuling, narrateCombatEnd, playFreeText } from "../js/dm/swarm.js";
 import {
-  copyText, dictation, enableShake, haptic, isArtifact, onSpeaking, resetPlatform, speak, splitSpeech, stopSpeaking, deviceVoices, joinScraps,
+  copyText, dictation, enableShake, haptic, isArtifact, onSpeaking, resetPlatform, speak, splitSpeech, stopSpeaking, deviceVoices,
 } from "../js/platform.js";
 
 const LONG_DASH = /[\u2012-\u2015\u2e3a\u2e3b]/;
@@ -1031,14 +1031,15 @@ describe("platform", () => {
     assert.equal(said[3].lang, "en-US");
   });
 
-  test("a scrap of speech stays with the line beside it", () => {
-    const joined = joinScraps([
-      { text: '"New,"', pitch: 1.1, para: 0 }, { text: "she repeats, and walks all the way round you.", pitch: 1, para: 0 },
-      { text: '"Tamsin Reed. I found you, so you\'re mine till somebody older notices."', pitch: 1.1, para: 1 }, { text: "She studies the horns for a good long while.", pitch: 1, para: 1 },
-      { text: "Yes.", pitch: 1, para: 2 },
-    ]);
-    assert.deepEqual(joined.map((l) => [l.para, l.pitch]), [[0, 1], [1, 1.1], [1, 1], [2, 1]]);
-    assert.equal(joined[0].text, '"New," she repeats, and walks all the way round you.');
+  test("on a phone one voice reads whole paragraphs, and takes its time", async () => {
+    const said = [];
+    setGlobal("SpeechSynthesisUtterance", class { constructor(text) { this.text = text; } });
+    setGlobal("speechSynthesis", { cancel() {}, speak(u) { said.push(u); setTimeout(() => u.onend(), 1); } });
+    await speak([{ text: '"New,"', voice: "airy", para: 0 }, { text: "she repeats.", voice: "buttery", para: 0 }, { text: "Yes.", para: 1 }]);
+    await speak("Quicker.", { rate: 1.2 });
+    assert.deepEqual(said.map((u) => u.text), ['"New," she repeats.', "Yes.", "Quicker."]);
+    assert.ok(said[0].rate < 0.9 && said[2].rate > said[0].rate);
+    assert.ok(said.every((u) => u.pitch === undefined));
   });
 
   test("dictation starts inside the tap", async () => {
