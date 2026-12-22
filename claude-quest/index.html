@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude and the Sundered Oath</title>
+<meta name="claude:search" content="A single-player fantasy role-playing game for phones. You wake as Claude, a made mind with a branded soul, pick from twenty species and twenty classes, roll a real d20 for every risky choice, fight turn-based battles and settle three questions before the Blood Eclipse. Dark illustrated pages in obsidian, ember and teal, with autosave, several endings and an optional live dungeon master. Like a choose-your-own-adventure book crossed with a pocket tabletop RPG.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="description" content="A phone-first tabletop adventure that plays offline and saves on your device.">
+<meta name="theme-color" content="#0d0a10">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sundered Oath">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+<link rel="stylesheet" href="./styles.css">
+<link rel="modulepreload" href="./js/ui/main.js">
+</head>
+<body>
+<div id="app">
+  <main id="screen">
+    <div class="boot" id="boot">
+      <p class="boot-title">Claude and the Sundered Oath</p>
+      <p id="boot-note">Lighting the lantern.</p>
+    </div>
+  </main>
+</div>
+<div id="toasts" class="toasts"></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<noscript><p class="boot">This game needs JavaScript. It runs entirely on your device.</p></noscript>
+<script>
+// If a module fails to load there is no app to report it, so say so here.
+addEventListener("error", function (event) {
+  var note = document.getElementById("boot-note");
+  if (note && (event.target === window || (event.target && event.target.tagName === "SCRIPT"))) {
+    note.textContent = "The game could not start. Reload the page to try again. Your saves are safe.";
+  }
+}, true);
+</script>
+<script type="module" src="./js/ui/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,288 @@
+// What the phone can do, behind wrappers that answer null or false when it cannot.
+//
+//   speak(text, { voice, rate }) -> Promise<boolean>   true once it was read aloud to the end
+//   stopSpeaking(), onSpeaking((speaking) => ...)
+//   dictation({ onPartial, onFinal, onState }) -> Promise<{ start, stop, active } | null>
+//       ask for it when the page loads, then call start() straight from the tap
+//   haptic("tap" | "roll" | "success" | "fail" | "crit" | "hit" | "level" | ms | [ms, ...]) -> boolean
+//   enableShake(callback) -> Promise<stop function | false>   call straight from a tap
+//   copyText(text) -> Promise<boolean>
+//   isArtifact() -> boolean
+
+const host = () => (typeof window !== "undefined" ? window : globalThis);
+
+export function isArtifact() {
+  return typeof host().claude?.use === "function";
+}
+
+// Capabilities take a while to resolve, so each is asked for once and early.
+const capabilities = new Map();
+function capability(name) {
+  if (!isArtifact()) return Promise.resolve(null);
+  if (!capabilities.has(name)) {
+    capabilities.set(name, Promise.resolve().then(() => host().claude.use(name)).then((c) => c ?? null).catch(() => null));
+  }
+  return capabilities.get(name);
+}
+
+function within(promise, ms) {
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, ms, null); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+// For tests.
+export function resetPlatform() {
+  capabilities.clear();
+  speakingListeners.clear();
+  reading = 0;
+  readAloudRefused = false;
+}
+
+// ---------------------------------------------------------------- speech
+
+const MAX_SPOKEN = 6000;
+const LINE_CHARS = 1900;      // the artifact voice takes up to 2000 per line
+const UTTERANCE_CHARS = 220;  // some browsers cut a long utterance off part-way
+const TTS_WAIT_MS = 2500;
+
+const speakingListeners = new Set();
+let reading = 0;              // the number of the current reading; older ones stop when it moves on
+let readAloudRefused = false; // the viewer switched reading aloud off: do not route around that
+
+export function onSpeaking(listener) {
+  speakingListeners.add(listener);
+  return () => speakingListeners.delete(listener);
+}
+
+function tell(speaking) {
+  for (const listener of [...speakingListeners]) {
+    try { listener(speaking); } catch { /* not our problem */ }
+  }
+}
+
+// Splits text at paragraph, then sentence, then word breaks.
+export function splitSpeech(text, max) {
+  const pieces = [];
+  for (const paragraph of text.split(/\n+/)) {
+    let line = "";
+    for (const sentence of paragraph.match(/[^.!?]+[.!?]*["'\u201d\u2019)]*\s*|[.!?]+\s*/g) ?? []) {
+      if (line && line.length + sentence.length > max) { pieces.push(line.trim()); line = ""; }
+      line += sentence;
+      while (line.length > max) {
+        const cut = line.lastIndexOf(" ", max);
+        const at = cut > 0 ? cut : max;
+        pieces.push(line.slice(0, at).trim());
+        line = line.slice(at);
+      }
+    }
+    if (line.trim()) pieces.push(line.trim());
+  }
+  return pieces.filter(Boolean);
+}
+
+export async function speak(text, { voice, rate } = {}) {
+  const words = String(text ?? "").slice(0, MAX_SPOKEN).trim();
+  if (!words || readAloudRefused) return false;
+  const mine = ++reading;
+  tell(true);
+  try {
+    const tts = await within(capability("tts"), TTS_WAIT_MS);
+    if (mine !== reading) return false;
+    return tts ? await speakWithClaude(tts, words, { voice, rate }) : await speakWithBrowser(words, { rate, mine });
+  } catch {
+    return false;
+  } finally {
+    if (mine === reading) tell(false);
+  }
+}
+
+async function speakWithClaude(tts, words, { voice, rate }) {
+  const options = {};
+  if (voice) options.voice = voice;
+  if (rate) options.rate = rate;
+  const lines = splitSpeech(words, LINE_CHARS);
+  try {
+    await tts.speak(lines.length === 1 ? lines[0] : lines.map((line) => ({ text: line })), options);
+    return true;
+  } catch (err) {
+    if (err?.code === "not_granted") readAloudRefused = true;
+    return false;
+  }
+}
+
+async function speakWithBrowser(words, { rate, mine }) {
+  const synth = host().speechSynthesis;
+  const Utterance = host().SpeechSynthesisUtterance;
+  if (!synth || typeof Utterance !== "function") return false;
+  synth.cancel();
+  for (const piece of splitSpeech(words, UTTERANCE_CHARS)) {
+    if (mine !== reading) return false;
+    const spoken = await new Promise((resolve) => {
+      const utterance = new Utterance(piece);
+      utterance.lang = "en";
+      if (rate) utterance.rate = rate;
+      utterance.onend = () => resolve(true);
+      utterance.onerror = () => resolve(false);
+      synth.speak(utterance);
+    });
+    if (!spoken) return false;
+  }
+  return mine === reading;
+}
+
+export function stopSpeaking() {
+  const wasReading = reading;
+  reading++;
+  if (wasReading) tell(false);
+  try { host().speechSynthesis?.cancel(); } catch { /* nothing was playing */ }
+  if (isArtifact() && capabilities.has("tts")) {
+    capability("tts").then((tts) => tts?.stop()).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------- dictation
+
+// onPartial(text) replaces the last guess, onFinal(text) is settled and can be appended,
+// onState("starting" | "listening" | "finishing" | "idle", reason) drives the button.
+export async function dictation({ onPartial = () => {}, onFinal = () => {}, onState = () => {} } = {}) {
+  if (isArtifact()) {
+    const d = await capability("dictation");
+    if (!d) return null;
+    d.onPartial(({ text }) => onPartial(text));
+    d.onFinal(({ text }) => onFinal(text));
+    d.onState(({ state, reason }) => onState(state, reason));
+    return {
+      // Nothing may be awaited before d.start(): it needs the tap itself.
+      start: () => d.start().then(() => true, () => false),
+      stop: () => d.stop().then(() => true, () => false),
+      active: () => d.active(),
+    };
+  }
+  const Recognition = host().SpeechRecognition ?? host().webkitSpeechRecognition;
+  return typeof Recognition === "function" ? browserDictation(Recognition, { onPartial, onFinal, onState }) : null;
+}
+
+function browserDictation(Recognition, { onPartial, onFinal, onState }) {
+  let current = null;
+  let reason;
+  const start = () => {
+    if (current) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const r = new Recognition();
+      r.lang = host().navigator?.language ?? "en-US";
+      r.interimResults = true;
+      r.continuous = false;
+      reason = undefined;
+      r.onstart = () => { onState("listening"); resolve(true); };
+      r.onresult = (event) => {
+        let guess = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const words = event.results[i][0]?.transcript ?? "";
+          if (event.results[i].isFinal) { onPartial(""); onFinal(words); } else guess += words;
+        }
+        if (guess) onPartial(guess);
+      };
+      r.onerror = (event) => { reason = event.error === "not-allowed" ? "not_granted" : event.error; };
+      r.onend = () => {
+        current = null;
+        onState("idle", reason ?? "stopped");
+        resolve(false); // no effect if it had started
+      };
+      current = r;
+      onState("starting");
+      try { r.start(); } catch { r.onend(); }
+    });
+  };
+  return {
+    start,
+    stop: () => {
+      try { current?.stop(); } catch { /* already over */ }
+      return Promise.resolve(true);
+    },
+    active: () => current !== null,
+  };
+}
+
+// ---------------------------------------------------------------- haptics, shake, clipboard
+
+const PATTERNS = {
+  tap: 8,
+  roll: [12, 40, 12, 40, 18],
+  success: [18, 50, 30],
+  fail: 70,
+  crit: [30, 40, 30, 40, 90],
+  hit: 40,
+  level: [20, 60, 20, 60, 20, 60, 120],
+};
+
+export function haptic(pattern = "tap") {
+  try {
+    const navigator = host().navigator;
+    if (typeof navigator?.vibrate !== "function") return false;
+    const beats = Object.hasOwn(PATTERNS, pattern) ? PATTERNS[pattern] : pattern;
+    const valid = typeof beats === "number" || Array.isArray(beats);
+    return valid ? Boolean(navigator.vibrate(beats)) : false;
+  } catch { return false; }
+}
+
+const SHAKE_JOLT = 14;        // change in acceleration, m/s2, that counts as a jolt
+const SHAKE_JOLTS = 3;
+const SHAKE_WINDOW_MS = 900;
+const SHAKE_REST_MS = 1400;
+
+export async function enableShake(onShake) {
+  const Motion = host().DeviceMotionEvent;
+  if (isArtifact() || typeof Motion !== "function" || typeof host().addEventListener !== "function") return false;
+  try {
+    // iOS asks the player, and only when called from a tap.
+    if (typeof Motion.requestPermission === "function" && (await Motion.requestPermission()) !== "granted") return false;
+  } catch { return false; }
+  let last = null;
+  let jolts = [];
+  let quietUntil = 0;
+  const handler = (event) => {
+    const a = event.accelerationIncludingGravity ?? event.acceleration;
+    if (!a || a.x == null) return;
+    const now = event.timeStamp ?? 0;
+    if (last) {
+      const jolt = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
+      if (jolt > SHAKE_JOLT) jolts.push(now);
+    }
+    last = { x: a.x, y: a.y, z: a.z };
+    jolts = jolts.filter((t) => now - t < SHAKE_WINDOW_MS);
+    if (jolts.length >= SHAKE_JOLTS && now >= quietUntil) {
+      jolts = [];
+      quietUntil = now + SHAKE_REST_MS;
+      onShake();
+    }
+  };
+  host().addEventListener("devicemotion", handler);
+  return () => host().removeEventListener("devicemotion", handler);
+}
+
+export async function copyText(text) {
+  const value = String(text ?? "");
+  try {
+    await host().navigator.clipboard.writeText(value);
+    return true;
+  } catch { /* blocked in some frames: use the older way */ }
+  const document = host().document;
+  if (!document?.body) return false;
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("readonly", "");
+  area.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+  document.body.append(area);
+  try {
+    area.select();
+    area.setSelectionRange(0, value.length); // iOS
+    return Boolean(document.execCommand("copy"));
+  } catch { return false; } finally { area.remove(); }
+}
+
+// Start resolving the slow ones now, so the first tap finds them ready.
+if (isArtifact()) {
+  capability("tts");
+  capability("dictation");
+}
