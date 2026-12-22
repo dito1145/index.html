@@ -1,4 +1,5 @@
 // The title screen: one tap from here to playing.
+import { inArtifact } from "./dmlink.js";
 import { app, engine, store, commit, go, resume, draw, ico, sfx, report, saved, audio } from "./core.js";
 import { h, pic, titled } from "./dom.js";
 import { openSaves, openSettings } from "./settings.js";
@@ -20,7 +21,7 @@ export async function beginGame({ name, species, cls, hardcore }) {
 function wordmark() {
   const halves = ["a", "b"].map((side) => h("span", { class: "rent rent-" + side, "aria-hidden": "true", text: "Sundered" }));
   return h("h1", { class: "wordmark" },
-    h("span", { class: "wm-small", text: "Claude and the" }),
+    h("span", { class: "wm-small", text: "Kevin and the" }),
     h("span", { class: "wm-big" }, h("span", { class: "sr", text: " Sundered " }), h("span", { class: "rent-box" }, halves)),
     h("span", { class: "wm-big wm-last", text: "Oath" }));
 }
@@ -28,7 +29,7 @@ function wordmark() {
 export function titleScreen() {
   const slot = h("div", { class: "title-main" });
   const quick = h("button", { type: "button", class: "btn btn-main btn-wide", id: "quick-start", onclick: () => start(quick) },
-    "Wake up as Claude");
+    "Wake up as Kevin");
   const others = h("div", { class: "title-row" },
     h("button", { type: "button", class: "btn", id: "new-journey", text: "New journey", onclick: () => { sfx("page"); go("create"); } }),
     h("button", { type: "button", class: "btn", id: "load-game", text: "Load", onclick: () => openSaves() }),
@@ -42,7 +43,7 @@ export function titleScreen() {
     try {
       audio.unlock();
       sfx("page");
-      await beginGame({ name: "Claude", species: "wakened", cls: "oathbinder" });
+      await beginGame({ name: "Kevin", species: "wakened", cls: "oathbinder" });
     } catch (error) {
       report(error, "The game could not begin. Try again.");
       button.disabled = false;
@@ -57,7 +58,7 @@ export function titleScreen() {
     if (!last) return;
     const detail = [last.level ? "Level " + last.level : "", titled(last.cls || ""), (SCENES[last.scene] || {}).title || ""].filter(Boolean).join(", ");
     const cont = h("button", { type: "button", class: "btn btn-main btn-wide btn-two", id: "continue" },
-      h("span", { text: "Continue as " + (last.name || "Claude") }),
+      h("span", { text: "Continue as " + (last.name || "Kevin") }),
       detail ? h("small", { text: detail }) : null);
     cont.addEventListener("click", async () => {
       if (app.busy) return;
@@ -84,5 +85,5 @@ export function titleScreen() {
     pic(draw("titleArt"), "title-art"),
     h("div", { class: "title-shade" }),
     h("div", { class: "title-copy" }, wordmark(), slot,
-      h("p", { class: "title-foot", text: "Plays offline. Saves stay on this device." })));
+      h("p", { class: "title-foot", text: inArtifact() ? "The story needs no AI. Saves stay on this device." : "Plays offline. Saves stay on this device." })));
 }

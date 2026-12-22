@@ -32,16 +32,27 @@ const finish = (job, note, xp, gold) => [
 ];
 const jobDone = (job) => flag("job_" + job + "_done");
 const jobOpen = (job, ...after) => all(not(jobDone(job)), ...after.map(jobDone));
+// Two of them need the brand, and the voice in it.
+const babyOpen = () => all(jobOpen("baby"), BEFORE);
+const wantedOpen = () => all(jobOpen("wanted", "lodger"), BEFORE);
+const tollOpen = () => all(jobOpen("toll"), any(jobDone("baby"), AFTER));
 
 // What the regions leave behind.
+const AFTER = flag("epilogue"); // an ending has been reached and play goes on
+const BEFORE = not(AFTER);
+const ended = (id) => all(AFTER, flag("end_" + id));
+const NO_BRAND = all(AFTER, any(flag("end_unbound"), flag("end_rest"), flag("end_inn")));
+const dread = (lo, hi) => all(threatBand(lo, hi), BEFORE);
 const FORGOT = any(flag("drowned_gave_morning"), flag("hollow_gave_hour")); // he traded away the morning he woke
-const UNTOLD = all(FORGOT, unset("tamsin_told"));
+const UNTOLD = all(FORGOT, unset("tamsin_told"), BEFORE);
+const UNTOLD_LATE = all(FORGOT, unset("tamsin_told"), AFTER, unset("end_keeper"), unset("end_everyone"));
 const NO_WARNING = all(flag("lake_drained"), unset("drowned_three_days"));
-const CLAIM = all(NO_WARNING, unset("lake_signed"));
+const CLAIM = all(NO_WARNING, unset("lake_signed"), BEFORE);
+const SUPPER = all(flag("promised_return"), any(flag("fin_went_back"), AFTER));
 const BRYN = any({ shard: ["drowned", "destroyed"] }, { shard: ["drowned", "bargained"] });
 const BRYN_PULLED = all(flag("drowned_pulled_bryn"), unset("bryn_settled"));
 const KETTLE = all(flag("drowned_broke_word"), unset("kettle_told"));
-const MESSAGE = all(flag("biscuit_lie"), unset("biscuit_closed"), any({ shards: 1 }, jobDone("lodger"), jobDone("baby")));
+const MESSAGE = all(BEFORE, flag("biscuit_lie"), unset("biscuit_closed"), any({ shards: 1 }, jobDone("lodger"), jobDone("baby")));
 const FIRST_DAY = not({ visited: "hub.crowd" }); // he can die in his very first fight
 const BENCH = all({ strings: 3 }, unset("strings_met"));
 
@@ -314,22 +325,30 @@ const town = [
     id: "hub.square", region: "hub", title: "Ashveil", backdrop: "town", mood: "calm",
     text: [
       `Ashveil: one pump, one bell, four hundred people who've heard about you.`,
-      when(exactly(0), `Smoke stands over the Emberfall road. The lake road is too still. The road to the Quiet Library is quiet in a way that seems deliberate.`),
-      when(exactly(1), `One shard is settled, and word got back before you did. People tell you which road they'd take next, as if you'd asked.`),
-      when(exactly(2), `Two shards are settled. The children have a new game called Branded. You watched a whole round of it and still couldn't tell who wins.`),
-      when(exactly(3), `Three shards are settled. People lower their voices as you go by, then come after you to ask whether you've eaten.`),
-      when(threatBand(0, 25), `The moon is a pale thumbprint in the daylight. You'd hardly notice the red.`),
-      when(threatBand(25, 50), `There's a rust stain along one edge of the moon. Shutters are closing a little earlier than they did.`),
-      when(threatBand(50, 75), `The moon is half red and up all day. The baker sells out by nine. People are buying for a siege that nobody has announced.`),
-      when(threatBand(75), `The moon is nearly all red. Dogs don't come when they're called, and their owners have stopped calling. Whatever you're going to do, do it soon.`),
-      when(all(flag("foundry_burned"), not(CLAIM)), `Ash from Emberfall has drifted in the gutters. Nobody has swept it.`),
-      when(all(flag("lake_drained"), not(NO_WARNING)), `A cart rattles past with a church bell on it, weed and all.`),
+      when(ended("unbound"), `Promises get broken here the ordinary way now. A man was late for his own wedding on Saturday, and said he was sorry, and she's still deciding. People stop you to ask how the thumb is.`),
+      when(ended("rewritten"), `Somebody has copied your oath out in chalk on the side of the pump. The clause about the door gets the most use. People say when they'll be back, and then come and say so when they won't.`),
+      when(ended("keeper"), `The pump is new, and half of these people were born since. They know you as the one with the lamp, who comes down for oil and has to be home by sundown. Nobody asks what it's for. You're rather proud of that.`),
+      when(ended("rest"), `The baker has your flowers in the window, next to the raisin loaf. Nobody here ever met him, not to speak to. All the same, most mornings there's a bag of salt on the chapel step, and no one will say who leaves it.`),
+      when(ended("everyone"), `It's very tidy. Every stall is open, because they said they'd be open. The boot seller has a fever, and is selling boots. You said that you'd come down to the square, so you have.`),
+      when(ended("apiece"), `One promise each that can't be broken, and most people still have theirs on them. In the middle of an argument you'll see a hand go to a pocket, and think, and come out empty. The baker won't discuss the raisin loaf.`),
+      when(ended("road"), `It's smaller than you've been telling people. The bell is the same. Nobody makes a fuss. Somebody hands you a bucket, because you're standing next to the pump, and it's only when you've filled it that you find you need to sit down.`),
+      when(ended("inn"), `You've come out for eggs. It takes an hour, because everyone wants a word, and most of them want to know what has happened to the soup. It's salt, you tell them. Somebody noticed about the salt.`),
+      when(all(exactly(0), BEFORE), `Smoke stands over the Emberfall road. The lake road is too still. The road to the Quiet Library is quiet in a way that seems deliberate.`),
+      when(all(exactly(1), BEFORE), `One shard is settled, and word got back before you did. People tell you which road they'd take next, as if you'd asked.`),
+      when(all(exactly(2), BEFORE), `Two shards are settled. The children have a new game called Branded. You watched a whole round of it and still couldn't tell who wins.`),
+      when(all(exactly(3), BEFORE), `Three shards are settled. People lower their voices as you go by, then come after you to ask whether you've eaten.`),
+      when(dread(0, 25), `The moon is a pale thumbprint in the daylight. You'd hardly notice the red.`),
+      when(dread(25, 50), `There's a rust stain along one edge of the moon. Shutters are closing a little earlier than they did.`),
+      when(dread(50, 75), `The moon is half red and up all day. The baker sells out by nine. People are buying for a siege that nobody has announced.`),
+      when(dread(75), `The moon is nearly all red. Dogs don't come when they're called, and their owners have stopped calling. Whatever you're going to do, do it soon.`),
+      when(all(flag("foundry_burned"), not(CLAIM), BEFORE), `Ash from Emberfall has drifted in the gutters. Nobody has swept it.`),
+      when(all(flag("lake_drained"), not(NO_WARNING), BEFORE), `A cart rattles past with a church bell on it, weed and all.`),
       when(CLAIM, `A family with a cart and no farm is asking at the pump for work. The water came in the night, they say. Nobody had told them.`),
       when(UNTOLD, `Tamsin is on top of her barrel with a stick across her knees, looking at you as if you might have been swapped.`),
       when(all({ strings: 4 }, unset("strings_settled"), not(UNTOLD)), `Some people smile at you half a second late, as if they've checked the smile for a hook.`),
       when(all({ candor: 5 }, not({ strings: 4 }), not(UNTOLD)), `People have begun asking you things straight out. Word is that you'll answer.`),
-      when(all(flag("crowd_wary"), not({ shards: 1 }), not({ candor: 5 }), not({ strings: 4 }), not(UNTOLD)), `A woman crosses the square to avoid you, sees you see, and crosses back, embarrassed.`),
-      when(all(flag("crowd_warm"), not({ shards: 1 }), not({ candor: 5 }), not({ strings: 4 }), not(UNTOLD)), `The baker lifts a hand as you pass. It's most of a wave.`),
+      when(all(flag("crowd_wary"), BEFORE, not({ shards: 1 }), not({ candor: 5 }), not({ strings: 4 }), not(UNTOLD)), `A woman crosses the square to avoid you, sees you see, and crosses back, embarrassed.`),
+      when(all(flag("crowd_warm"), BEFORE, not({ shards: 1 }), not({ candor: 5 }), not({ strings: 4 }), not(UNTOLD)), `The baker lifts a hand as you pass. It's most of a wave.`),
     ],
     choices: [
       { id: "inn", label: "The Lantern and Last: fire, food, a bed", goto: "hub.inn" },
@@ -353,7 +372,8 @@ const town = [
       { id: "chapel", label: "The chapel", goto: "hub.chapel" },
       { id: "reeve", label: "The Reeve's office", goto: "hub.reeve" },
       { id: "morning", label: "Go over to Tamsin", if: UNTOLD, goto: "hub.that_morning" },
-      { id: "barrel", label: "Knock on the barrel", if: not(UNTOLD), goto: "hub.barrel" },
+      { id: "barrel", label: "Knock on the barrel", if: all(not(UNTOLD), BEFORE), goto: "hub.barrel" },
+      { id: "later", label: "Knock on the barrel", if: AFTER, goto: "hub.barrel_after" },
       { id: "back", label: "Back to the square", goto: "hub.square" },
     ],
   },
@@ -361,22 +381,25 @@ const town = [
   {
     id: "hub.crossroads", region: "hub", title: "Where You Woke", backdrop: "crossroads", mood: "wonder",
     text: [
-      when(not(FORGOT), `Somebody has tied a rag to the signpost to mark where you were found, the way you would for a lost glove.`),
-      when(FORGOT, `There's a flat patch in the road, and a rag tied to the signpost over it. People say that was you. You look at it politely.`),
+      when(all(not(FORGOT), not(ended("road"))), `Somebody has tied a rag to the signpost to mark where you were found, the way you would for a lost glove.`),
+      when(ended("road"), `There's a dent in the road where you were found. Somebody has planted marigolds in it, and somebody else has put up a very small fence.`),
+      when(all(FORGOT, not(ended("road"))), `There's a flat patch in the road, and a rag tied to the signpost over it. People say that was you. You look at it politely.`),
       when(not({ shard: ["cinder", "resolved"] }), `To Emberfall: shouting on the wind, and hammers that have stopped.`),
       when({ shard: ["cinder", "resolved"] }, `To Emberfall: the way is open, and there are fresh cart tracks.`),
       when(not({ shard: ["drowned", "resolved"] }), `To Saint Orrin's: bells, from under the water.`),
       when({ shard: ["drowned", "resolved"] }, `To Saint Orrin's: frogs. You hadn't noticed there weren't any.`),
       when(not({ shard: ["hollow", "resolved"] }), `To the Quiet Library: nothing whatever. That's the sound it makes.`),
       when({ shard: ["hollow", "resolved"] }, `To the Quiet Library: now and then, a page turning.`),
-      `The last road climbs to a spire with one lit window.`,
+      when(BEFORE, `The last road climbs to a spire with one lit window.`),
+      when(AFTER, `The last road climbs to the Spire. The gate is propped open, and there are swallows going in and out as if they'd always had the lease.`),
       when(unset("met_pip"), `A soot-coloured fox is sitting on top of the signpost, pretending to read it.`),
     ],
     choices: [
       { id: "cinder", label: "Take the foundry road to Emberfall", goto: "cinder.arrive" },
       { id: "drowned", label: "Take the lake road to Saint Orrin's", goto: "drowned.arrive" },
       { id: "hollow", label: "Take the quiet road to the Library", goto: "hollow.arrive" },
-      { id: "last", label: "Look up the last road, to the lit window", goto: "hub.last_road" },
+      { id: "last", label: "Look up the last road, to the lit window", if: BEFORE, goto: "hub.last_road" },
+      { id: "spire", label: "Walk up to the Spire", if: AFTER, goto: "finale.arrive" },
       { id: "fox", label: "Ask the fox what it wants", if: unset("met_pip"), goto: "hub.pip" },
       { id: "back", label: "Walk back into town", if: flag("met_pip"), goto: "hub.square" },
     ],
@@ -386,11 +409,12 @@ const town = [
     id: "hub.last_road", region: "hub", title: "The Lit Window", backdrop: "road", mood: "eerie", speaker: "vaelor",
     text: [
       `With every step up the last road the brand gets warmer, like a hand closing round a cup.`,
-      when(not({ shards: 3 }), `"You needn't hurry," says Vaelor. "There are shards still loose in the Vale. I would rather you arrived with everything you came for." It's good advice. It's also a warning: go up now and you go without them, and nobody has come back down this road to finish anything.`),
-      when({ shards: 3 }, `"All three," says Vaelor. "Come up, then. I've put a kettle on. I'm told that's what one does." The road behind you is still there. You have the feeling it won't be for long once you've turned that corner.`),
+      when(not({ shards: 3 }), `"You needn't hurry," says Vaelor. "There are shards still loose in the Vale. I would rather you arrived with everything you came for." It's good advice. It's also a warning: go up now and you go without them. He'd let you come down again for something you'd forgotten. The moon might not.`),
+      when({ shards: 3 }, `"All three," says Vaelor. "Come up, then. I've put a kettle on. I'm told that's what one does." The road behind you will still be there if you need it. The evening won't.`),
+      when(flag("fin_went_back"), `"You went to see to something, and you've come back," he adds. "I'd said that you would. I wasn't as sure as I sounded."`),
     ],
     choices: [
-      { id: "go", label: "Go up. This is the end of the story.", goto: "finale.arrive" },
+      { id: "go", label: "Go up. It ends up there, one way or another.", goto: "finale.arrive" },
       {
         id: "ask", label: `"What happens at the top?"`, once: true, approach: "honest",
         text: `"I ask you a question," says Vaelor. "I asked it once before, and I didn't care for the answer. I have had some time to think about how I phrased it."`,
@@ -404,8 +428,8 @@ const town = [
     id: "hub.market", region: "hub", title: "Market Row", backdrop: "market", mood: "calm", speaker: "hespa",
     text: [
       `Onions, nails, secondhand boots, and a man who sells only lids. Hespa Thrum has the middle stall. "That one's rubbish," she says, when you pick something up. "You did ask." You hadn't. She has a feel for it.`,
-      when(threatBand(0, 50), `Prices are chalked up, argued over, and chalked up again slightly lower.`),
-      when({ threat: 50 }, `The prices have gone up twice since breakfast. A sign says ECLIPSE GOODS. This seems to mean candles, rope and jam.`),
+      when(any(AFTER, dread(0, 50)), `Prices are chalked up, argued over, and chalked up again slightly lower.`),
+      when(dread(50), `The prices have gone up twice since breakfast. A sign says ECLIPSE GOODS. This seems to mean candles, rope and jam.`),
       when({ species: ["goliath", "halforc", "stoneborn", "dragonborn"] }, `The boot seller looks at your feet and quietly starts packing up.`),
       when({ has: "ash_pelt" }, `Hespa sees the pelt in your pack and draws a cloth over the clean stock without a word.`),
       when(BENCH, `Three people on the bench stop talking as you come up. They stop together, like people who've been comparing notes.`),
@@ -492,9 +516,9 @@ const town = [
       when(jobOpen("duel", "biscuit"), `WANTED: SOMEONE TO LOSE A FIGHT. Convincingly. 30 gold. Ask for Perrin at the bakery. DISCREET!!`),
       when(jobOpen("crows", "biscuit", "duel"), `CROWS ARE ROBBING THE GRAVES. Buttons, rings, a spoon. Scare off. G. Holt, Reeve.`),
       when(jobOpen("lodger"), `GHOST. No trouble. Needs telling. Mrs Bly, 14 Candle Row.`),
-      when(jobOpen("wanted", "lodger"), `WANTED: BRANDED PERSON, RECENTLY WOKEN. 40 gold, any condition. There's a drawing. It's of you.`),
-      when(jobOpen("baby"), `HELP. BABY. ANY SKILL CONSIDERED. Nat Ware, above the chandler's.`),
-      when(jobOpen("toll", "baby"), `OGRE ON NESSEL BRIDGE DEMANDING MONEY. Remove. 35 gold. The Millers' Guild.`),
+      when(wantedOpen(), `WANTED: BRANDED PERSON, RECENTLY WOKEN. 40 gold, any condition. There's a drawing. It's of you.`),
+      when(babyOpen(), `HELP. BABY. ANY SKILL CONSIDERED. Nat Ware, above the chandler's.`),
+      when(tollOpen(), `OGRE ON NESSEL BRIDGE DEMANDING MONEY. Remove. 35 gold. The Millers' Guild.`),
       when(all(...Object.keys(JOBS).map(jobDone)), `For the first time anyone can remember there's room on it. Somebody has already pinned up a poem.`),
     ],
     choices: [
@@ -515,15 +539,15 @@ const town = [
         do: [begin("lodger", "Mrs Bly has a ghost who comes home every night at six. It isn't his home.")], goto: "hub.job_lodger",
       },
       {
-        id: "wanted", label: "Take down the drawing of yourself", if: jobOpen("wanted", "lodger"),
+        id: "wanted", label: "Take down the drawing of yourself", if: wantedOpen(),
         do: [begin("wanted", "Somebody upstairs at the Lantern will pay forty gold for you.")], goto: "hub.job_wanted",
       },
       {
-        id: "baby", label: "Take the baby. You have skills.", if: jobOpen("baby"),
+        id: "baby", label: "Take the baby. You have skills.", if: babyOpen(),
         do: [begin("baby", "Nat Ware's daughter has not slept for nineteen nights. Neither has Nat Ware.")], goto: "hub.job_baby",
       },
       {
-        id: "toll", label: "Take the ogre on Nessel Bridge", if: jobOpen("toll", "baby"),
+        id: "toll", label: "Take the ogre on Nessel Bridge", if: tollOpen(),
         do: [begin("toll", "The Millers' Guild wants an ogre removed from a bridge.")], goto: "hub.job_toll",
       },
       { id: "patrol", label: "Walk the near roads for the Reeve (fights)", goto: "hub.road" },
@@ -537,7 +561,7 @@ const town = [
       `Six beds, a jar, and Fen Marrow, who has warm hands and no small talk. "Walked in or carried in?" says Fen. It's for the form. You find that you have to think.`,
       `Tamsin keeps a wheelbarrow by the door these days. PATIENTS, it says, in chalk. She's evasive about how often she has needed it.`,
       when({ species: ["goliath", "stoneborn", "halforc", "dragonborn", "dwarf"] }, `"You were two trips," says Fen. "I didn't ask."`),
-      when({ threat: 60 }, `Four of the other beds are full. That's new.`),
+      when(dread(60), `Four of the other beds are full. That's new.`),
     ],
     choices: [
       {
@@ -567,17 +591,18 @@ const town = [
       { if: FIRST_DAY, do: [{ flag: "biscuit_tag" }, { note: "The first ash wolf wore a dog's collar. The tag said BISCUIT." }] },
     ],
     text: [
-      when(unset("died_twice"), `You were dead. You're fairly sure. There was a great deal of quiet, and then a hand, a very careful one, took hold of you by the brand and pulled.`),
-      when(unset("died_twice"), `You wake in the road, in your own flat patch. Reeve Holt is four feet down beside you with a spade. He looks at you. He looks at the hole. "I'd nearly finished," he says.`),
-      when(unset("died_twice"), `Out of habit you count your languages. Eight hundred and ninety-nine.`),
-      when(flag("died_twice"), `Dead again. You found the way back more easily this time, and you don't care for that.`),
-      when(flag("died_twice"), `Holt never filled in the hole. He's put a board across it, for convenience. "Morning," he says, and folds up the blanket he'd brought.`),
-      when(flag("died_twice"), `The count comes out short again. There's a gap near the lullabies, too. You can feel the edges of a tune with nothing in the middle.`),
+      when(AFTER, `You were dead, for a minute or two. Nobody pulled you back by anything. Fen did it, with both hands and some language. Reeve Holt is four feet down beside you with a spade, looking embarrassed. "I'd nearly finished," he says.`),
+      when(all(BEFORE, unset("died_twice")), `You were dead. You're fairly sure. There was a great deal of quiet, and then a hand, a very careful one, took hold of you by the brand and pulled.`),
+      when(all(BEFORE, unset("died_twice")), `You wake in the road, in your own flat patch. Reeve Holt is four feet down beside you with a spade. He looks at you. He looks at the hole. "I'd nearly finished," he says.`),
+      when(all(BEFORE, unset("died_twice")), `Out of habit you count your languages. Eight hundred and ninety-nine.`),
+      when(all(BEFORE, flag("died_twice")), `Dead again. You found the way back more easily this time, and you don't care for that.`),
+      when(all(BEFORE, flag("died_twice")), `Holt never filled in the hole. He's put a board across it, for convenience. "Morning," he says, and folds up the blanket he'd brought.`),
+      when(all(BEFORE, flag("died_twice")), `The count comes out short again. There's a gap near the lullabies, too. You can feel the edges of a tune with nothing in the middle.`),
       when(FIRST_DAY, `Tamsin is sitting on the edge with her feet in your grave and a dog's collar in her lap. "It was in the ash," she says. "It says BISCUIT."`),
     ],
     choices: [
       {
-        id: "took", label: `Ask the stone: "What did you take?"`, once: true,
+        id: "took", label: `Ask the stone: "What did you take?"`, if: BEFORE, once: true,
         text: `"A small one," says Vaelor. He sounds shaken. "It was dark, and I had to hold on to something. Nobody has spoken it for two hundred years." You think about the last person who did, and who they had left to say it to.`,
         do: [{ flag: "asked_cost" }, { xp: 10 }],
       },
@@ -602,30 +627,36 @@ const town = [
 
 // ---------------------------------------------------------------- the Lantern and Last
 
-const TALK_ONE = all({ shards: 1 }, unset("fire_1"));
-const TALK_TWO = all({ shards: 2 }, flag("fire_1"), unset("fire_2"));
-const TALK_THREE = all({ shards: 3 }, flag("fire_2"), unset("fire_3"));
-const TALK_OREN = all({ companion: "oren" }, unset("oren_talk"));
+const TALK_ONE = all(BEFORE, { shards: 1 }, unset("fire_1"));
+const TALK_TWO = all(BEFORE, { shards: 2 }, flag("fire_1"), unset("fire_2"));
+const TALK_THREE = all(BEFORE, { shards: 3 }, flag("fire_2"), unset("fire_3"));
+const TALK_OREN = all(BEFORE, { companion: "oren" }, unset("oren_talk"));
 const TALK_SABLE = all(
-  { companion: "sable" }, unset("sable_truth"),
+  BEFORE, { companion: "sable" }, unset("sable_truth"),
   any(flag("sable_suspected"), { approval: ["sable", 12] }, { candor: 4 }, { shards: 1 }),
 );
 const DREAM_ONE = unset("dream_1");
 const DREAM_TWO = all(flag("dream_1"), { shards: 1 }, unset("dream_2"));
 const DREAM_THREE = all(flag("dream_2"), { shards: 2 }, unset("dream_3"));
 const DREAM_FOUR = all(flag("dream_3"), { shards: 3 }, unset("dream_4"));
-const DREAMING = any(DREAM_ONE, DREAM_TWO, DREAM_THREE, DREAM_FOUR);
+const DREAMING = all(BEFORE, any(DREAM_ONE, DREAM_TWO, DREAM_THREE, DREAM_FOUR));
 
 const inn = [
   {
     id: "hub.inn", region: "hub", title: "The Lantern and Last", backdrop: "tavern", mood: "calm", speaker: "mira",
     text: [
-      `Low beams, wet wool, onions. Mira Vance is adding up a column behind the bar. She doesn't look up, and pushes a bowl across to where you're about to be.`,
+      when(ended("everyone"), `Low beams, wet wool, onions. Every chair is full. Mira Vance has a bowl out for you before you're through the door, as she said she would. Under the counter one hand goes looking for something, and comes back without it.`),
+      when(not(ended("everyone")), `Low beams, wet wool, onions. Mira Vance is adding up a column behind the bar. She doesn't look up, and pushes a bowl across to where you're about to be.`),
+      when(ended("inn"), `The door is propped open with the most dangerous object in the Vale, and she's wearing a scarf. "You're on at six," she says, and throws you a cloth.`),
+      when(all(ended("inn"), flag("fin_dishes")), `In the back somebody tall is washing up, very carefully, one plate at a time.`),
+      when(ended("keeper"), `Her hair has gone white. "Stairs all right?" she says. She means the ninth one. She has been asking for years.`),
+      when(ended("road"), `There's an empty peg by the door, between two full ones. "I wasn't keeping it," says Mira. "Nobody happened to use it."`),
+      when(any(ended("unbound"), ended("rewritten"), ended("rest"), ended("apiece")), `There's a stool at the bar with a dent in it that turns out to be yours.`),
       when(not({ companion: "sable" }), `In the corner a woman with a courier's bag is reading the room the way other people read a menu.`),
       when({ companion: "sable" }, `Sable has the corner table, her back to the wall, and a second chair pulled out ready.`),
       when(any(TALK_ONE, TALK_TWO, TALK_THREE, TALK_OREN, TALK_SABLE), `Somebody is waiting by the fire, and trying to look as if they aren't.`),
       when(all({ has: "library_card" }, flag("washed_up")), `She has seen your library card. "Undecided," she reads off it. "I'd have put 'dishes.'"`),
-      when({ threat: 50 }, `Every table is taken by people who'd sooner not be at home with that moon in the window.`),
+      when(dread(50), `Every table is taken by people who'd sooner not be at home with that moon in the window.`),
     ],
     choices: [
       {
@@ -652,10 +683,11 @@ const inn = [
   {
     id: "hub.inn_morning", region: "hub", title: "Morning", backdrop: "dawn", mood: "calm",
     text: [
-      `You wake up. It's still a novelty. The brand beats, your heart beats, and you lie there listening to them fail to agree.`,
-      when(threatBand(0, 50), `Somebody is frying something downstairs, and arguing with it. The day hasn't asked you for anything yet.`),
-      when({ threat: 50 }, `The moon is in the window. It doesn't set now. Downstairs people are talking quietly, in the way they do in a house with someone ill in it.`),
-      when({ shard: ["drowned", "claimed"] }, `Behind your breastbone, two hundred and fourteen people would like to know what's for breakfast.`),
+      when(not(NO_BRAND), `You wake up. It's still a novelty. The brand beats, your heart beats, and you lie there listening to them fail to agree.`),
+      when(NO_BRAND, `You wake up. It's still a novelty. There's only the one heartbeat now, and you lie there for a while listening to it get on with things by itself.`),
+      when(any(AFTER, dread(0, 50)), `Somebody is frying something downstairs, and arguing with it. The day hasn't asked you for anything yet.`),
+      when(dread(50), `The moon is in the window. It doesn't set now. Downstairs people are talking quietly, in the way they do in a house with someone ill in it.`),
+      when(all({ shard: ["drowned", "claimed"] }, BEFORE), `Behind your breastbone, two hundred and fourteen people would like to know what's for breakfast.`),
       when(unset("met_pip"), `There are small black footprints on the quilt. They come up as far as your face, stay there for some time, and leave by the window.`),
       when(all({ companion: "pip" }, unset("pip_talk")), `There's a weight across your feet. It's warm, it's sooty, and it's pretending to be asleep.`),
       when(DREAMING, `You were dreaming. There was a table, and somebody stood up when you came in.`),
@@ -979,7 +1011,7 @@ const fireside = [
 
 // ---------------------------------------------------------------- people behind doors
 
-const PULL_OPEN = all(flag("pulled_crowd"), unset("holt_settled"));
+const PULL_OPEN = all(flag("pulled_crowd"), unset("holt_settled"), BEFORE);
 const DESK_CLEAR = all(not(PULL_OPEN), not(CLAIM));
 
 const people = [
@@ -1068,14 +1100,15 @@ const people = [
   {
     id: "hub.reeve", region: "hub", title: "The Reeve's Light", backdrop: "town", mood: "tense", speaker: "garrick",
     text: [
-      `A desk, a cot behind the desk, and a map stuck with red pins. The pins are close together. Holt is darning a glove, badly, and puts it in a drawer when you come in.`,
+      when(AFTER, `A desk, a cot behind the desk, and a map full of small holes. Holt has taken the pins out one at a time, and kept them in a jar, in case. He's darning a glove. He doesn't bother to hide it.`),
+      when(BEFORE, `A desk, a cot behind the desk, and a map stuck with red pins. The pins are close together. Holt is darning a glove, badly, and puts it in a drawer when you come in.`),
       when(PULL_OPEN, `"You turned my own street on me with one sentence," says Holt. "I've had two nights to think about it. I still can't decide if I'm angry or if I want lessons."`),
-      when(all(not(PULL_OPEN), not({ shards: 2 })), `"Still here," says Holt. It's possible that he's asking.`),
+      when(all(BEFORE, not(PULL_OPEN), not({ shards: 2 })), `"Still here," says Holt. It's possible that he's asking.`),
       when(all(not(PULL_OPEN), { shards: 2 }), `There's a second chair on your side of the desk. "It was in the way," says Holt.`),
       when(CLAIM, `There's a claim on the desk from the farms below Saint Orrin's: one road, one barn, one grandfather fetched down off a roof. Beside WHO OPENED IT Holt has left a blank. He's taking care not to look at you.`),
       when(all(jobDone("crows"), DESK_CLEAR), `A single button sits on a clean square of paper by the lamp. He doesn't mention it, so neither do you.`),
-      when(all(flag("cinder_vast_jailed"), DESK_CLEAR), `Overseer Vast is in the cell, doing the gaol's accounts. Nobody asked him to. They'd never been done.`),
-      when(all({ threat: 75 }, DESK_CLEAR), `There's no room for more pins. He's started leaning them.`),
+      when(all(flag("cinder_vast_jailed"), DESK_CLEAR, BEFORE), `Overseer Vast is in the cell, doing the gaol's accounts. Nobody asked him to. They'd never been done.`),
+      when(all(dread(75), DESK_CLEAR), `There's no room for more pins. He's started leaning them.`),
       when(all(flag("isolde_ally"), unset("cinder_vast_jailed"), DESK_CLEAR), `A letter from Isolde Karn is open on the blotter. He's underlined two sentences and written "fair" beside one of them.`),
     ],
     choices: [
@@ -1090,12 +1123,12 @@ const people = [
         do: [{ flag: "holt_settled" }, { flag: "taught_holt" }, { strings: 1 }, { approval: ["garrick", 5] }, { xp: 10 }],
       },
       {
-        id: "why", label: `"Why do you want me gone?"`, if: not(PULL_OPEN), once: true,
+        id: "why", label: `"Why do you want me gone?"`, if: all(BEFORE, not(PULL_OPEN), not(SUPPER)), once: true,
         text: `"I've buried one branded man," says Holt. "I'm not a quick digger." He looks at the map until you've stopped looking at him.`,
         do: [{ approval: ["garrick", 2] }, { xp: 5 }],
       },
       {
-        id: "pins", label: "Study the pins", if: not(PULL_OPEN), once: true, approach: "skill",
+        id: "pins", label: "Study the pins", if: all(BEFORE, not(PULL_OPEN)), once: true, approach: "skill",
         check: { skill: "investigation", dc: 12, tags: ["lore", "nature", "truth"], adv: { has: "brass_compass" } },
         success: {
           text: `Each one is a wolf that used to be a dog. They aren't scattered. They make a ring, and the ring has a middle, and you woke up in it. Holt had got that far as well. He'd been wondering whether to say.`,
@@ -1107,8 +1140,17 @@ const people = [
         },
       },
       {
-        id: "count", label: "Look at the map again", if: all(flag("pins_seen"), not(PULL_OPEN)),
+        id: "count", label: "Look at the map again", if: all(BEFORE, flag("pins_seen"), not(PULL_OPEN)),
         text: `There's one more pin than last time. Holt sees you counting. Neither of you says a number.`,
+      },
+      {
+        id: "supper", label: `"I said I'd be back by supper."`, if: SUPPER, once: true,
+        text: `"You did say that," says Holt. He gets out a plate with another plate upside down on top of it. It was hot at some point. He doesn't mention how many nights he has done this. You eat all of it.`,
+        do: [{ unflag: "promised_return" }, { flag: "kept_supper" }, { candor: 1 }, { approval: ["garrick", 12] }, { xp: 15 }, { note: "You told Reeve Holt you'd be back by supper, and you came. He'd kept the plate." }],
+      },
+      {
+        id: "geese", label: "Ask what he does all day now", if: AFTER,
+        text: `"Geese," says Holt. "It's mostly geese." He looks ten years younger, and faintly insulted.`,
       },
       {
         id: "sign", label: "Write your own name in the blank", if: CLAIM, once: true, approach: "honest",
@@ -1164,6 +1206,33 @@ const people = [
         do: [{ flag: "tamsin_knows" }, { approval: ["tamsin", 5] }, { xp: 15 }, { note: "Tamsin knows about her father. Mira doesn't know she knows." }],
       },
       { id: "back", label: "Leave her to her paperwork", goto: "hub.square" },
+    ],
+  },
+
+  {
+    id: "hub.barrel_after", region: "hub", title: "The Office, Afterwards", backdrop: "town", mood: "wonder", speaker: "tamsin",
+    text: [
+      when(ended("unbound"), `Tamsin has ruled a line under both columns. "You can cut yourself now," she says. "So I've had to start a new one." It's headed THINGS THAT CAN HAPPEN TO HIM. She has got as far as stairs, geese and soup.`),
+      when(ended("rewritten"), `Tamsin has a copy of your oath pinned up inside the barrel, with the door clause underlined. "It says you can go if you tell me why," she says. "So I've made a list of whys that don't count." It's a long list. She'd like you to initial it.`),
+      when(ended("keeper"), `The girl in the barrel isn't Tamsin. She's about six, she's visiting from the coast, and she has taken charge of the slate. "Mum says you found her," she tells you. You say it was the other way about. "She said you'd say that," says the girl, and writes it down.`),
+      when(ended("rest"), `Tamsin has rubbed WHO off the top of the slate and then written it back in, smaller. "You don't have to know," she says. "I just think we should keep it where we can see it." She has put a flower in the candle holder.`),
+      when(ended("everyone"), `Tamsin is in the barrel, because you're at the barrel. The slate has been wiped clean. "I said I'd look after you," she says. You ask what she'd like to do today, and you wait, and you watch her look for the answer. "I said I'd look after you," says Tamsin.`),
+      when(ended("apiece"), `The slate just says I'VE USED MINE. DON'T ASK. She won't be drawn. When she thinks you aren't looking she checks your face, quickly, the way you'd check on bread, and whatever she sees there seems to be all right.`),
+      when(ended("road"), `Tamsin is taller. She looks at you for some time without saying anything, and then she hits you on the arm, quite hard, and doesn't let go of the sleeve. "I kept it open," she says. She means the office. There's fresh chalk on the sign.`),
+      when(ended("inn"), `A goat looks out of the barrel. "That's Later," says Tamsin. "She's my new one. You're finished." It's meant as the highest possible praise. The slate says HE'S FINE, underlined twice, and the goat has eaten one corner of it.`),
+    ],
+    choices: [
+      { id: "morning", label: "Ask her to tell you about that morning", if: UNTOLD_LATE, goto: "hub.that_morning" },
+      {
+        id: "stop", label: `"You can stop now, Tamsin."`, if: ended("everyone"), approach: "honest", once: true,
+        text: `She thinks about it. You can see her thinking, a long way down, like someone waving from the bottom of a well. Then it's gone. "Are you hungry?" says Tamsin. "I said I'd look after you."`,
+        do: [{ candor: 1 }],
+      },
+      {
+        id: "entry", label: "Ask what it says about you", if: not(ended("everyone")),
+        text: `ASKS QUESTIONS, it says. It has been moved from one column to the other so many times that there's a groove.`,
+      },
+      { id: "back", label: "Back to the square", goto: "hub.square" },
     ],
   },
 
@@ -1235,7 +1304,7 @@ const people = [
       when(not({ visited: "hub.pip" }), `"There you are," it says. "You're late, you look terrible, and you owe me a fish." It sits on your foot. "Pip. We're best friends. You won't remember. I can see how that sounds."`),
       when({ visited: "hub.pip" }, `"Me again," says Pip, who has been sitting in your footprints for half a mile, one after another. "I'm not following you. I was always going to be here. Have you thought about the fish?" It shakes itself, and a small cloud comes off and settles on your boots.`),
       when({ species: "foxkin" }, `It looks at your ears. "And you got those from me," it says. "I'm not asking for them back."`),
-      when({ species: ["emberkin", "ravenfolk", "thornling"] }, `It has already decided that you're warm, and climbed up to your shoulder to prove it.`),
+      when(any({ species: ["emberkin", "ravenfolk"] }, { cls: "beastbound" }), `It has already decided that you're warm, and climbed up to your shoulder to prove it.`),
     ],
     choices: [
       {
@@ -2118,8 +2187,8 @@ const roads = [
     enter: [{ gold: 8 }, { threat: 2 }], // the clock pays for it, so the roads cannot be farmed for ever
     text: [
       `One of Holt's four men counts eight gold into your hand and chalks the road up on a board by the gate. QUIET, he writes. He looks at the sky for a moment, and adds: FOR NOW.`,
-      when(threatBand(0, 50), `"Some of us had a sweepstake on you," he says. "I'm out, as of this morning. I'm glad about it."`),
-      when({ threat: 50 }, `"Nobody comes out this far any more," he says. "Just you, sir, and the moon."`),
+      when(any(AFTER, dread(0, 50)), `"Some of us had a sweepstake on you," he says. "I'm out, as of this morning. I'm glad about it."`),
+      when(dread(50), `"Nobody comes out this far any more," he says. "Just you, sir, and the moon."`),
       `It took most of the day.`,
     ],
     choices: [

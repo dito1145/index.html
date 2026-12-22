@@ -133,7 +133,7 @@ export function previewHero({ name, species, cls } = {}) {
   order.forEach((s, i) => (stats[s] = ARRAY[i]));
   for (const s of STATS) stats[s] = clamp(stats[s] + num(own(sp.bonus, s)), 3, 20);
   const hero = {
-    name: cleanText(name, NAME_MAX) || "Claude",
+    name: cleanText(name, NAME_MAX) || "Kevin",
     species: sp.id,
     cls: cl.id,
     level: 1,

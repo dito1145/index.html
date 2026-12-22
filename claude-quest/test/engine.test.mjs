@@ -27,6 +27,10 @@ const ABILITIES = [
   ability({ id: "stun", kind: "debuff", action: "quick", apply: [{ to: "target", cond: "stunned", turns: 1 }] }),
   ability({ id: "vanish", kind: "buff", action: "quick", target: "self", apply: [{ to: "self", cond: "hidden", turns: 2 }], tags: ["stealth"], uses: { n: 1, per: "long" } }),
   ability({ id: "many", roll: { type: "attack", stat: "str" }, damage: { dice: "1", stat: false, type: "slash" }, hits: 3 }),
+  ability({ id: "chalk", action: "quick", apply: [{ to: "target", cond: "marked", turns: 3 }] }),
+  ability({ id: "snap", roll: null, damage: { dice: "5", stat: false, type: "slash" }, hits: 2, combo: { cond: "marked", dice: "10", consume: true, scale: [{ level: 5, dice: "30" }] } }),
+  ability({ id: "echo", roll: null, damage: { dice: "5", stat: false, type: "slash" }, hits: 2, combo: { cond: "marked", dice: "10", consume: false } }),
+  ability({ id: "oops", roll: null, damage: { dice: "5", stat: false, type: "slash" }, combo: { cond: "nonsense", dice: "x" } }),
   ability({ id: "flask", roll: null, damage: { dice: "6", stat: false, type: "fire" }, apply: [{ to: "target", cond: "burning", turns: 2 }] }),
   ability({ id: "oddity", apply: [{ to: "target", cond: "nonsense", turns: 1 }], roll: null, damage: { dice: "banana", type: "x" } }),
   passive("tough", { hpPerLevel: 2 }), passive("spiky", { thorns: 3 }), passive("extra", { extraAttack: 1 }), passive("stubborn", { relentless: true }),
@@ -79,6 +83,9 @@ const SCENES = [
   }),
   scene("hub.square", { choices: [{ id: "c", label: "Cinder", goto: "cinder.arrive" }, { id: "f", label: "Finale", if: { shards: 3 }, goto: "finale.arrive" }, { id: "m", label: "Market", goto: "hub.market" }] }),
   scene("hub.market"), scene("hub.infirmary"), scene("hub.won"), scene("hub.lost"), scene("hub.wake_again"),
+  scene("hub.crossroads", { choices: [{ id: "d", label: "Drowned", goto: "drowned.arrive" }, { id: "h", label: "Hollow", if: { flag: "hollow_open" }, goto: "hollow.arrive" }] }),
+  scene("drowned.arrive", {}),
+  scene("hollow.arrive", {}),
   scene("cinder.arrive", { first: [{ flag: "first" }], enter: [{ if: { flag: "first" }, do: [{ gold: 1 }] }] }),
   scene("finale.arrive"), scene("finale.eclipse"),
   scene("hub.effects", {
@@ -164,7 +171,7 @@ describe("heroes", () => {
     assert.deepEqual(h.abilities, ["keen", "bolt", "mend"]);
     assert.equal(h.hp, h.maxHp);
     assert.deepEqual(h.items, [{ id: "potion", qty: 1 }]);
-    assert.equal(E.previewHero({}).name, "Claude");
+    assert.equal(E.previewHero({}).name, "Kevin");
     assert.equal(E.previewHero({ species: "zz", cls: "zz" }).species, "elf");
   });
   test("derived values", () => {
@@ -370,6 +377,18 @@ describe("scenes", () => {
     assert.deepEqual(E.travelTargets(s).map((t) => t.id), ["hub.square"]);
     assert.equal(errorsOf(E.travel(s, "finale.arrive")).length, 1);
   });
+  test("roads offered at the crossroads open for fast travel once the hero has stood there", () => {
+    const ids = (st) => E.travelTargets(st).map((t) => t.id);
+    let s = E.choose(game(), "go").state;
+    assert.ok(!ids(s).includes("drowned.arrive"));
+    assert.equal(errorsOf(E.travel(s, "drowned.arrive")).length, 1);
+    s = enter(enter(s, "hub.crossroads").state, "hub.square").state;
+    assert.ok(ids(s).includes("drowned.arrive") && ids(s).includes("cinder.arrive"));
+    assert.ok(!ids(s).includes("hollow.arrive")); // that road still has its own condition
+    s.flags.hollow_open = true;
+    assert.ok(ids(s).includes("hollow.arrive"));
+    assert.equal(E.travel(s, "drowned.arrive").state.scene, "drowned.arrive");
+  });
   test("log keeps the latest 80", () => {
     let s = game("guard", { log: Array.from({ length: 200 }, (_, i) => ({ turn: 0, kind: "text", text: "old " + i })) });
     s = E.choose(s, "once").state;
@@ -547,6 +566,34 @@ describe("fights", () => {
     r = E.act(r.state, { type: "end" });
     assert.ok(!r.state.hero.conditions.length);
   });
+  test("a combo needs its condition, pays once when it is used up, and shows as primed", () => {
+    const s = enter(learn(game("guard"), "chalk", "snap", "echo", "oops"), "pit.wall").state;
+    const key = s.combat.enemies[0].key;
+    const row = (st, id, target) => E.combatView(st, target).actions.find((a) => a.id === id);
+    const hits = (r) => r.events.filter((e) => e.t === "damage" && e.who === "enemy").map((e) => [e.amount, e.combo]);
+    assert.deepEqual(row(s, "snap").combo, { cond: "marked", dice: "10", consume: true, on: [], primed: false });
+    assert.equal(row(s, "strike").combo, undefined);
+    assert.equal(row(s, "oops").combo, undefined);
+    assert.deepEqual(hits(use(s, "snap")), [[5, undefined], [5, undefined]]);
+    assert.deepEqual(hits(use(s, "oops")), [[5, undefined]]);
+    const lit = use(s, "chalk").state;
+    assert.equal(row(lit, "snap").combo.primed, true);
+    assert.deepEqual(row(lit, "snap", key).combo.on, [key]);
+    const once = use(lit, "snap");
+    assert.deepEqual(hits(once), [[15, "marked"], [5, undefined]]);
+    assert.ok(once.events.some((e) => e.t === "cond" && e.cond === "marked" && e.on === false));
+    assert.deepEqual(hits(use(lit, "echo")), [[15, "marked"], [15, "marked"]]);
+    const grown = use(enter(learn(game("guard", { hero: { level: 5 } }), "chalk", "snap"), "pit.wall").state, "chalk").state;
+    assert.equal(hits(use(grown, "snap"))[0][0], 35);
+  });
+  test("wards grow with the hero", () => {
+    const ward = (level) => {
+      const s = enter(learn(game("guard", { hero: { level } }), "guard"), "pit.wall").state;
+      return use(s, "guard").state.hero.conditions.find((c) => c.id === "shielded").value;
+    };
+    assert.equal(ward(1), 8);
+    assert.equal(ward(6), 12);
+  });
   test("a stun costs one turn and cannot be chained", () => {
     let s = enter(game("guard"), "pit.bopper").state;
     const r = E.act(s, { type: "end" });
@@ -579,7 +626,7 @@ describe("fights", () => {
   test("weaker foes scale up, stronger ones down", () => {
     const hp = (level, id) => enter(game("guard", { hero: { level } }), id).state.combat.enemies[0];
     assert.ok(hp(5, "pit.dummy").hp > hp(1, "pit.dummy").hp * 1.6);
-    assert.equal(hp(5, "pit.dummy").atk, 6);
+    assert.equal(hp(5, "pit.dummy").atk, 4 + E.BAL.aim + 2); // one point for every two levels
     assert.ok(hp(1, "pit.tyrant").hp < hp(5, "pit.tyrant").hp);
   });
   test("defeat: death saves lead to the lose scene, the brand, or a hardcore end", () => {

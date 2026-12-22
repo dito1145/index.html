@@ -6,6 +6,7 @@
 //   hit  stat for an attack roll                    save "dex:int" = foe saves with dex, DC from hero's int
 //   dmg  "1d8+ fire" (+ adds the roll stat)         up  "5:2d8 9:3d8" replaces the dice from that level
 //   heal "2d8" | "2d8+wis"                          foe / me  "cond turns [value], ..." applied to target / self
+//   combo "marked 1d8 spend 5:2d8 9:3d8": extra dice if the target already has the condition; "spend" removes it
 //
 // How the numbers in `passive` are meant
 //   ac attack damage saves initiative hpPerLevel healBonus: flat additions. extraAttack: extra hits with Strike.
@@ -50,6 +51,12 @@ function healOf(text) {
   return { dice: stat ? text.slice(0, -4) : text, stat: stat ? "wis" : null };
 }
 
+function comboOf(text) {
+  if (!text) return null;
+  const [cond, dice, ...rest] = text.split(" ");
+  return { cond, dice, consume: rest.includes("spend"), scale: scaleOf(rest.filter((x) => x.includes(":")).join(" ")) };
+}
+
 function usesOf(text) {
   if (!text) return null;
   const [n, per] = text.split("/");
@@ -72,6 +79,7 @@ function add(kind, id, name, text, o) {
     target: o.t || (onSelf ? "self" : "enemy"),
     roll: rollOf(o),
     damage: damageOf(o.dmg),
+    combo: comboOf(o.combo),
     hits: o.x || 1,
     half: Boolean(o.half),
     scale: scaleOf(o.up),
@@ -116,7 +124,7 @@ passive("read_the_trail", "Read the Trail", "Advantage on survival and perceptio
 // ---------------------------------------------------------------- shared: active
 
 heal("mending_word", "Mending Word", "Quick heal. One kind syllable, correctly pronounced.", { a: "quick", n: "2/short", heal: "1d8+wis", up: "5:2d8 9:4d8", tags: "heal holy" });
-guard("arcane_shell", "Glass Bell", "Quick. A humming dome absorbs 8 damage. Tap it, it sings.", { a: "quick", n: "2/short", me: "shielded 2 8", tags: "force" });
+guard("arcane_shell", "Glass Bell", "Quick. A humming dome absorbs 10 damage. Tap it, it sings.", { a: "quick", n: "2/short", me: "shielded 2 10", tags: "force" });
 guard("blink", "Be Over There", "Quick. Vanish and reappear hidden: your next attack has advantage.", { a: "quick", n: "3/short", me: "hidden 2", tags: "illusion stealth speed" });
 guard("three_of_me", "Three of Me", "Quick. Two false yous step out: hidden, and the crowd absorbs 12 damage.", { a: "quick", n: "1/short", me: "hidden 2, shielded 2 12", tags: "illusion" });
 guard("barkskin", "Barkskin", "Quick. Resist all damage for 2 turns. You will be picking off moss for days.", { a: "quick", n: "1/short", me: "warded 2", tags: "nature" });
@@ -132,7 +140,7 @@ attack("measured_cut", "Measured Cut", "A clean, honest slash. Nothing fancy, no
 debuff("hook_the_knee", "Hook the Knee", "Quick. A foe that fails its save is slowed for 2 turns: 2 less AC.", { a: "quick", save: "dex:str", foe: "slowed 2", tags: "strength" });
 heal("second_breath", "Second Breath", "Quick heal. Spit, swear, stand up straight.", { a: "quick", n: "2/short", heal: "2d8", up: "5:4d8 9:6d8", tags: "heal" });
 buff("once_more", "Once More, Harder", "Quick. Gain another main action right now.", { a: "quick", n: "1/short", me: "hasted 1", tags: "strength speed" });
-attack("twin_cut", "There and Back", "Two slashes at one foe. Lovely against anyone you have tripped.", { n: "2/short", hit: "str", x: 2, dmg: "1d6+ slash", up: "5:2d6 9:3d6", tags: "strength speed" });
+attack("twin_cut", "There and Back", "Two slashes at one foe. Each hits harder if it is slowed.", { n: "2/short", hit: "str", x: 2, dmg: "1d6+ slash", combo: "slowed 1d4 5:1d8 9:1d10", up: "5:1d10 9:2d8", tags: "strength speed" });
 guard("brace", "Brace", "Quick. Set your feet and absorb 8 damage.", { a: "quick", n: "2/short", me: "shielded 2 8", tags: "strength" });
 debuff("parade_voice", "Parade Ground Voice", "Quick. Loudly list everyone's mistakes. All foes marked for 2 turns.", { a: "quick", n: "1/short", t: "all", foe: "marked 2", tags: "fear truth" });
 attack("reaping_arc", "Reaping Arc", "At will, one wide swing at every foe. Mind the furniture.", { t: "all", hit: "str", dmg: "1d8+ slash", up: "9:2d6", tags: "strength" });
@@ -152,7 +160,7 @@ attack("headbutt", "Diplomatic Headbutt", "Quick. Blunt damage, and the foe is w
 debuff("war_howl", "Wolf in the Throat", "Quick. Howl. Every foe that fails its save is frightened for 2 turns.", { a: "quick", n: "1/short", t: "all", save: "wis:str", foe: "frightened 2", tags: "fear beast" });
 heal("blood_for_breath", "Walk It Off", "Quick, big heal, but you wince: marked until your next turn ends.", { a: "quick", n: "1/short", heal: "3d8", up: "5:5d8 9:7d8", me: "marked 2", tags: "heal strength" });
 attack("ground_slam", "Argue With the Floor", "Blunt damage to all foes, half on a save. Failures are slowed.", { n: "2/short", t: "all", save: "dex:str", dmg: "2d6 blunt", half: true, up: "5:3d6 9:5d6", foe: "slowed 1", tags: "strength" });
-attack("throw_somebody", "Throw Somebody", "Pick up a foe and stop holding them. Blunt damage; stunned if they fail.", { n: "1/short", save: "str:str", dmg: "2d8+ blunt", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "strength" });
+attack("throw_somebody", "Throw Somebody", "Pick up a foe and stop holding them. Stuns on a failed save. More damage if weakened.", { n: "1/short", save: "str:str", dmg: "2d8+ blunt", combo: "weakened 1d8 5:2d8 9:3d8", half: true, up: "5:3d8 9:5d8", foe: "stunned 1", tags: "strength" });
 passive("loud_and_large", "Loud and Large", "Advantage on intimidation and athletics, and +2 damage.", { skillAdv: ["intimidation", "athletics"], damage: 2 }, "strength fear");
 passive("red_appetite", "Red Appetite", "Heal for a fifth of the damage you deal, and crit on 19 or 20.", { lifesteal: 0.2, critRange: 19 }, "strength");
 attack("breach", "Breach", "Hit them like a door you dislike. Slowed for 2 turns.", { n: "1/short", hit: "str", dmg: "4d10+ blunt", up: "9:6d10", foe: "slowed 2", tags: "strength" });
@@ -171,7 +179,7 @@ buff("slip_away", "Slip Away", "Quick, at will. Hidden: harder to hit, and your 
 attack("cheap_shot", "Cheap Shot", "Pierce damage somewhere rude. Stunned for a turn if they fail their save.", { n: "1/short", save: "con:dex", dmg: "2d8+ pierce", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "stealth" });
 attack("venom_edge", "Venom Edge", "Quick. A scratch that keeps talking: pierce damage and poisoned for 3 turns.", { a: "quick", n: "2/short", hit: "dex", dmg: "1d4 pierce", up: "5:2d4 9:3d4", foe: "poisoned 3", tags: "craft nature" });
 guard("pocket_smoke", "Pocket Smoke", "Quick. Hidden, and the confusion absorbs 8 damage. Cough on your way out.", { a: "quick", n: "2/short", me: "hidden 2, shielded 2 8", tags: "stealth illusion" });
-attack("twin_fangs", "Twin Fangs", "Two stabs, one apology you do not mean.", { n: "2/short", hit: "dex", x: 2, dmg: "1d6+ pierce", up: "5:2d6 9:3d6", tags: "speed" });
+attack("twin_fangs", "Twin Fangs", "Two stabs, one apology you do not mean. Each bites deeper if the foe is poisoned.", { n: "2/short", hit: "dex", x: 2, dmg: "1d6+ pierce", combo: "poisoned 1d6 5:1d8 9:2d6", up: "5:2d6 9:3d6", tags: "speed" });
 attack("pressure_point", "Pressure Point", "Pierce damage. The foe is weakened and slowed for 2 turns.", { n: "2/short", hit: "dex", dmg: "1d8+ pierce", up: "5:2d8 9:4d8", foe: "weakened 2, slowed 2", tags: "lore" });
 passive("deep_knife", "Deeper Knife", "Attacks made with advantage deal another 1d8 damage.", { sneak: "1d8" }, "stealth shadow");
 passive("hard_to_pin", "Hard to Pin Down", "+2 AC. Several tailors and one duke have tried.", { ac: 2 }, "speed stealth");
@@ -191,13 +199,13 @@ attack("long_shot", "Long Shot", "One arrow, one foe, a great deal of patience."
 debuff("name_the_prey", "Name the Prey", "Quick. Mark a foe for 3 turns: your attacks on it have advantage.", { a: "quick", n: "3/short", foe: "marked 3", tags: "nature truth" });
 heal("field_dressing", "Field Dressing", "Quick heal. Yarrow, linen and firm language.", { a: "quick", n: "1/short", heal: "2d6+wis", up: "5:4d6 9:6d6", tags: "heal nature" });
 attack("pinning_arrow", "Pinning Arrow", "Nail their coat to something. Pierce damage, slowed for 2 turns.", { n: "2/short", hit: "dex", dmg: "2d6+ pierce", up: "5:4d6 9:6d6", foe: "slowed 2", tags: "nature" });
-attack("split_arrow", "Two on the String", "Two arrows loosed at one foe.", { n: "2/short", hit: "dex", x: 2, dmg: "1d6+ pierce", up: "5:2d6 9:3d6", tags: "speed" });
+attack("split_arrow", "Two on the String", "Two arrows loosed at one foe. Each hits harder if it is slowed.", { n: "2/short", hit: "dex", x: 2, dmg: "1d6+ pierce", combo: "slowed 1d4 5:1d8 9:1d10", up: "5:1d10 9:2d8", tags: "speed" });
 attack("whistler", "The Whistler", "An arrow that screams. Thunder damage, frightened for 2 turns.", { n: "2/short", hit: "dex", dmg: "1d10+ thunder", up: "5:3d8 9:5d8", foe: "frightened 2", tags: "fear music" });
 attack("hail_of_arrows", "Hail of Arrows", "Pierce damage to all foes, half on a save. Local forecast: arrows.", { n: "2/short", t: "all", save: "dex:dex", dmg: "4d6 pierce", half: true, up: "9:6d6", tags: "nature speed" });
 attack("frostfletch", "Frostfletch", "Cold damage. The foe is slowed for 2 turns and weakened for one.", { n: "2/short", hit: "dex", dmg: "4d6+ cold", up: "9:6d6", foe: "slowed 2, weakened 1", tags: "cold nature" });
 buff("hunters_patience", "Hunter's Patience", "Quick. Go still: hidden, and blessed for 3 turns.", { a: "quick", n: "3/short", me: "hidden 2, blessed 3", tags: "stealth nature" });
 attack("starfletch", "Starfletch", "At will, an arrow that remembers being light. Radiant damage.", { hit: "dex", dmg: "2d8+ radiant", up: "9:4d6", tags: "light" });
-attack("heartseeker", "Heartseeker", "Best spent on a marked foe. One perfect arrow for massive pierce damage.", { n: "1/long", hit: "dex", dmg: "10d8+ pierce", tags: "nature truth" });
+attack("heartseeker", "Heartseeker", "One perfect arrow for massive pierce damage. Uses up a mark for far more.", { n: "1/long", hit: "dex", dmg: "8d8+ pierce", combo: "marked 4d8 spend", tags: "nature truth" });
 attack("storm_of_shafts", "Empty the Quiver", "Two arrows for every foe. Somebody has to pick these up later.", { n: "1/short", t: "all", hit: "dex", x: 2, dmg: "1d8+ pierce", tags: "speed" });
 attack("already_loosed", "The Arrow Already Loosed", "You fired it yesterday. It arrives now, for ruinous force, and stuns.", { n: "1/long", hit: "dex", dmg: "18d8+ force", foe: "stunned 1", tags: "lore nature" });
 passive("apex", "Top of the Food Chain", "Crit on 18 to 20, +5 damage, and Strike hits one more time.", { critRange: 18, damage: 5, extraAttack: 1 }, "beast nature");
@@ -205,7 +213,7 @@ passive("apex", "Top of the Food Chain", "Crit on 18 to 20, +5 damage, and Strik
 // ---------------------------------------------------------------- monk: quick fists every turn, then the stunning palm
 
 attack("open_palm", "Open Palm", "At will, blunt damage. The other hand is already on its way.", { hit: "dex", dmg: "1d6+ blunt", up: "5:2d6 9:3d6", tags: "speed" });
-attack("second_fist", "The Other Hand", "Quick, at will. A short jab after everything you do.", { a: "quick", hit: "dex", dmg: "1d4 blunt", up: "5:1d8 9:2d6", tags: "speed" });
+attack("second_fist", "The Other Hand", "Quick, at will. A short jab after everything you do. Much harder on a stunned foe.", { a: "quick", hit: "dex", dmg: "1d4 blunt", combo: "stunned 1d8 5:2d6 9:3d6", up: "5:1d8 9:2d6", tags: "speed" });
 attack("stunning_palm", "Stop There", "Blunt damage and one still moment. Stunned a turn if they fail their save.", { n: "2/short", save: "con:dex", dmg: "1d8+ blunt", half: true, up: "5:2d8 9:4d8", foe: "stunned 1", tags: "force" });
 heal("still_the_breath", "Still the Breath", "Quick heal. In for four, out for four, ignore the axe.", { a: "quick", n: "1/short", heal: "2d6+wis", up: "5:4d6 9:6d6", tags: "heal mind" });
 guard("water_stance", "Water Stance", "Quick. Blows slide off: absorb 8 damage and stay blessed for 2 turns.", { a: "quick", n: "2/short", me: "shielded 2 8, blessed 2", tags: "nature speed" });
@@ -222,9 +230,9 @@ passive("the_open_door", "The Open Door", "+2 AC, 4 HP back each turn, and Strik
 
 // ---------------------------------------------------------------- paladin: every swing is a shield, and keeps a bigger one alive
 
-attack("lantern_blade", "Lantern Blade", "Radiant damage, and the glow absorbs 4 damage until your next turn.", { hit: "str", dmg: "1d6+ radiant", up: "5:2d6 9:3d6", me: "shielded 2 4", tags: "light" });
+attack("lantern_blade", "Lantern Blade", "Radiant damage, and the glow absorbs 3 damage until your next turn.", { hit: "str", dmg: "1d6+ radiant", up: "5:2d6 9:3d6", me: "shielded 2 3", tags: "light" });
 heal("lay_hands", "Lay Hands", "Quick heal. Warm palms, no lecture.", { a: "quick", n: "1/short", heal: "2d8", up: "5:4d8 9:6d8", tags: "heal holy" });
-attack("smite", "Smite", "Heavy radiant damage. For when asking nicely is behind you.", { n: "2/short", hit: "str", dmg: "2d8+ radiant", up: "5:4d8 9:6d8", tags: "holy light" });
+attack("smite", "Smite", "Heavy radiant damage, and more against a foe you have weakened.", { n: "2/short", hit: "str", dmg: "2d8+ radiant", combo: "weakened 1d8 5:2d8 9:3d8", up: "5:3d8 9:5d8", tags: "holy light" });
 debuff("face_me", "Face Me", "Quick. A plain, fair challenge. Weakened for 2 turns on a failed save.", { a: "quick", n: "2/short", save: "wis:cha", foe: "weakened 2", tags: "truth charm" });
 spell("blinding_dawn", "Open the Shutters", "Radiant damage to all foes, half on a save. Failures are marked.", { n: "1/short", t: "all", save: "con:cha", dmg: "2d6 radiant", half: true, up: "5:4d6 9:6d6", foe: "marked 2", tags: "light holy" });
 passive("steady_heart", "Steady Heart", "+2 saves, and advantage on insight and persuasion. You mean what you say.", { saves: 2, skillAdv: ["insight", "persuasion"] }, "truth charm");
@@ -242,8 +250,8 @@ passive("saint_of_small_things", "Saint of Small Things", "+2 AC, +2 saves, 5 HP
 spell("candle_to_the_dark", "Candle to the Dark", "At will, radiant damage, half on a save. It never quite misses.", { save: "dex:wis", dmg: "1d8+ radiant", half: true, up: D8, tags: "light" });
 buff("small_blessing", "Small Blessing", "Quick. Add 1d4 to attacks and saves for 4 turns.", { a: "quick", n: "1/short", me: "blessed 4", tags: "holy" });
 spell("rebuke_the_dark", "Not in This House", "Radiant damage to all foes, half on a save. Failures are frightened.", { n: "1/short", t: "all", save: "wis:wis", dmg: "2d6 radiant", half: true, up: "5:4d6 9:6d6", foe: "frightened 2", tags: "holy light fear" });
-guard("sanctuary", "Sanctuary", "Quick. A quiet circle absorbs 14 damage. Shoes off, please.", { a: "quick", n: "1/short", me: "shielded 2 14", tags: "holy" });
-spell("bell_hammer", "Bell Hammer", "Quick. A ringing hammer of light swings on its own. Radiant damage.", { a: "quick", n: "3/short", hit: "wis", dmg: "1d8+ radiant", up: "5:2d8 9:3d8", tags: "holy music" });
+guard("sanctuary", "Sanctuary", "Quick. A quiet circle absorbs 12 damage. Shoes off, please.", { a: "quick", n: "1/short", me: "shielded 2 12", tags: "holy" });
+spell("bell_hammer", "Bell Hammer", "Quick. A hammer of light swings on its own. Rings louder on a frightened foe.", { a: "quick", n: "3/short", hit: "wis", dmg: "1d8+ radiant", combo: "frightened 1d8 5:1d10 9:2d8", up: "5:2d6 9:3d6", tags: "holy music" });
 heal("deep_mending", "Deep Mending", "A large, unhurried heal. Bones have manners if you give them time.", { n: "2/long", heal: "4d8+wis", up: "5:7d8 9:10d8", tags: "heal holy" });
 spell("guiding_star", "Guiding Star", "Radiant damage. The foe glows: marked for 2 turns.", { n: "2/short", hit: "wis", dmg: "2d8+ radiant", up: "5:4d8 9:6d8", foe: "marked 2", tags: "light holy" });
 spell("pillar_of_dawn", "Pillar of Dawn", "Radiant damage, half on a save. Failures burn for 2 turns.", { n: "2/short", save: "dex:wis", dmg: "4d8+ radiant", half: true, up: "9:6d8", foe: "burning 2", tags: "light holy fire" });
@@ -263,7 +271,7 @@ guard("bear_shape", "Bear, Briefly", "Quick. Wear the bear: absorb 12 damage and
 heal("green_mend", "Green Mend", "Quick. Moss does the stitching: heal 3 HP a turn for 3 turns.", { a: "quick", n: "1/short", heal: "1d6", up: "5:3d6 9:5d6", me: "regen 3 3", tags: "heal nature" });
 spell("first_frost", "First Frost", "Cold damage to all foes, half on a save. Failures are slowed.", { n: "2/short", t: "all", save: "con:wis", dmg: "2d6 cold", half: true, up: "5:3d6 9:5d6", foe: "slowed 1", tags: "cold nature" });
 buff("wolf_shape", "Wolf, Hungry", "Quick. Drop to four feet: hidden, plus an extra main action.", { a: "quick", n: "2/short", me: "hidden 2, hasted 1", tags: "beast speed stealth" });
-spell("moonburn", "Moonburn", "Radiant damage, and the foe burns silver for 3 turns.", { n: "2/short", hit: "wis", dmg: "1d8+ radiant", up: "5:2d8 9:4d8", foe: "burning 3", tags: "light nature fire" });
+spell("moonburn", "Moonburn", "Radiant damage, then burning for 3 turns. Burns off any poison for much more damage.", { n: "2/short", hit: "wis", dmg: "1d8+ radiant", combo: "poisoned 2d6 spend 5:3d6 9:5d6", up: "5:2d8 9:4d8", foe: "burning 3", tags: "light nature fire" });
 spell("struck_oak", "Call the Struck Oak", "The tree remembers the lightning. Bolt damage, half on a save.", { n: "2/short", save: "dex:wis", dmg: "5d8+ bolt", half: true, up: "9:7d8", tags: "lightning nature" });
 spell("sting_swarm", "Every Wasp You Know", "Poison damage to all foes. Failed saves are poisoned for 2 turns.", { n: "1/short", t: "all", save: "con:wis", dmg: "4d6 poison", half: true, up: "9:6d6", foe: "poisoned 2", tags: "beast nature fear" });
 buff("owl_shape", "Owl, Judging", "Quick. Hidden, blessed for 3 turns, and the feathers absorb 10. Turn your head too far.", { a: "quick", n: "2/short", me: "hidden 2, blessed 3, shielded 2 10", tags: "beast stealth lore" });
@@ -281,13 +289,13 @@ buff("marching_tune", "Marching Tune", "Quick. Blessed for 3 turns. You will be 
 debuff("lullaby", "Lullaby", "All foes that fail their save nod off: stunned a turn, marked for 2. You know every verse.", { n: "1/short", t: "all", save: "wis:cha", foe: "stunned 1, marked 2", tags: "music charm mind" });
 heal("chin_up", "Chin Up", "Quick heal. Two bars of something your mother might have sung.", { a: "quick", n: "2/short", heal: "1d10", up: "5:4d8 9:6d8", tags: "heal music" });
 debuff("crowd_pleaser", "Crowd Pleaser", "Quick. They cannot help liking you. All foes weakened for 3 turns, no save.", { a: "quick", n: "1/short", t: "all", foe: "weakened 3", tags: "charm music" });
-spell("power_chord", "Unreasonable Chord", "Thunder damage and a ringing in the ears. Marked for 2 turns.", { n: "3/short", hit: "cha", dmg: "2d8+ thunder", up: "5:4d8 9:6d8", foe: "marked 2", tags: "music force" });
+spell("power_chord", "Unreasonable Chord", "Thunder damage, and marked for 2 turns. Louder if the foe was marked already.", { n: "3/short", hit: "cha", dmg: "2d8+ thunder", combo: "marked 1d8 5:2d8 9:3d8", up: "5:4d8 9:6d8", foe: "marked 2", tags: "music force" });
 passive("silver_tongue", "Silver Tongue", "Advantage on persuasion, performance and deception. Use it kindly.", { skillAdv: ["persuasion", "performance", "deception"] }, "charm music");
 buff("ballad_of_idiots", "Ballad of Brave Idiots", "Quick. An extra main action for 2 turns, and blessed for 3.", { a: "quick", n: "1/short", me: "hasted 2, blessed 3", tags: "music speed" });
 spell("earworm", "Earworm", "Thunder damage. The tune will not leave: frightened and weakened for 2 turns.", { n: "2/short", save: "wis:cha", dmg: "4d8+ thunder", half: true, up: "9:6d8", foe: "frightened 2, weakened 2", tags: "music mind charm" });
 spell("call_and_response", "Call and Response", "At will, two beats of thunder. They supply the response.", { hit: "cha", x: 2, dmg: "1d8+ thunder", up: "9:1d12", tags: "music" });
 heal("song_of_rest", "Song for After", "Quick. Heal, then 5 HP a turn for 3 turns while the last note hangs.", { a: "quick", n: "1/short", heal: "2d8", up: "9:4d8", me: "regen 3 5", tags: "music heal" });
-spell("crescendo", "Crescendo", "Three rising notes of thunder. Better against a marked listener.", { n: "2/short", hit: "cha", x: 3, dmg: "1d10+ thunder", up: "9:2d8", tags: "music" });
+spell("crescendo", "Crescendo", "Three rising notes of thunder. Each one is louder on a marked listener.", { n: "2/short", hit: "cha", x: 3, dmg: "1d10+ thunder", combo: "marked 1d6 9:1d8", up: "9:2d8", tags: "music" });
 buff("encore", "Encore", "Quick. An extra main action each turn for 4 turns. They demanded it.", { a: "quick", n: "1/long", me: "hasted 4", tags: "music speed charm" });
 spell("everybody_sing", "Everybody Sing", "Thunder damage to all foes. Failed saves join in and lose a turn.", { n: "1/long", t: "all", save: "cha:cha", dmg: "7d6 thunder", half: true, foe: "stunned 1", tags: "music charm" });
 spell("song_to_end_wars", "The Song That Ends the War", "All foes: vast thunder damage. Failures lose a turn and are weakened for 3.", { n: "1/long", t: "all", save: "wis:cha", dmg: "12d8 thunder", half: true, foe: "stunned 1, weakened 3", tags: "music charm truth" });
@@ -296,12 +304,12 @@ buff("standing_ovation", "Standing Ovation", "Quick. Extra main action, blessed,
 // ---------------------------------------------------------------- wizard: chill them, line them up, use the right page
 
 spell("fire_dart", "Fire Dart", "At will, fire damage. Chapter one. A classic for a reason.", { hit: "int", dmg: "1d8+ fire", up: D8, tags: "fire" });
-spell("glittering_frost", "Glittering Frost", "Cold damage to all foes, half on a save. Failures are slowed for 2 turns.", { n: "1/short", t: "all", save: "con:int", dmg: "2d6 cold", half: true, up: "5:4d6 9:6d6", foe: "slowed 2", tags: "cold" });
+spell("glittering_frost", "Glittering Frost", "Cold damage to all foes, half on a save. Failures are slowed for 2 turns.", { n: "2/short", t: "all", save: "con:int", dmg: "2d6 cold", half: true, up: "5:4d6 9:6d6", foe: "slowed 2", tags: "cold" });
 spell("three_certainties", "Three Certainties", "Three darts of force that cannot miss. You checked the arithmetic.", { n: "2/short", x: 3, dmg: "1d6 force", up: "5:2d6 9:3d6", tags: "force lore" });
-spell("borrowed_lightning", "Borrowed Lightning", "Bolt damage. The foe is marked for 2 turns by the smell alone.", { n: "2/short", hit: "int", dmg: "2d8+ bolt", up: "5:4d8 9:6d8", foe: "marked 2", tags: "lightning light" });
+spell("borrowed_lightning", "Borrowed Lightning", "Bolt damage, marked for 2 turns. Hits harder if the foe is slowed: ice conducts.", { n: "2/short", hit: "int", dmg: "2d8+ bolt", combo: "slowed 1d8 5:2d8 9:3d8", up: "5:4d8 9:6d8", foe: "marked 2", tags: "lightning light" });
 spell("cinder_bloom", "Cinder Bloom", "Fire damage to all foes, half on a save. Failures burn. So do curtains.", { n: "2/long", t: "all", save: "dex:int", dmg: "3d6 fire", half: true, up: "5:6d6 9:9d6", foe: "burning 2", tags: "fire" });
 spell("hold_that_thought", "Hold That Thought", "Mind damage, half on a save. Failures stop mid sentence: lose a turn, marked for 2.", { n: "2/short", save: "wis:int", dmg: "1d10+ mind", half: true, up: "5:3d8 9:5d8", foe: "stunned 1, marked 2", tags: "mind" });
-spell("ice_lance", "Ice Lance", "Heavy cold damage, slowed for 2 turns. Aim for the already chilly.", { n: "2/short", hit: "int", dmg: "4d8+ cold", up: "9:6d8", foe: "slowed 2", tags: "cold" });
+spell("ice_lance", "Ice Lance", "Heavy cold damage, slowed for 2 turns. Much worse for a foe already slowed.", { n: "2/short", hit: "int", dmg: "4d8+ cold", combo: "slowed 2d8 9:3d8", up: "9:6d8", foe: "slowed 2", tags: "cold" });
 spell("arc_ladder", "Arc Ladder", "Bolt damage to all foes, half on a save. It climbs from one to the next.", { n: "2/short", t: "all", save: "dex:int", dmg: "4d6 bolt", half: true, up: "9:6d6", tags: "lightning" });
 spell("meteoric_opinion", "Meteoric Opinion", "Huge fire damage to all foes, half on a save. Failures burn. You do feel strongly.", { n: "1/long", t: "all", save: "dex:int", dmg: "10d6 fire", half: true, foe: "burning 2", tags: "fire force" });
 spell("unmake", "Unmake", "Take one thing apart, politely, along the seams. Massive force damage.", { n: "1/long", save: "con:int", dmg: "11d8+ force", half: true, tags: "force lore" });
@@ -312,8 +320,8 @@ spell("everything_at_once", "Everything at Once", "Eight bolts of force, none of
 
 spell("ember_burst", "Ember Burst", "At will, fire damage straight from the ribs. No book required.", { hit: "cha", dmg: "1d8+ fire", up: D8, tags: "fire" });
 debuff("kindle", "Kindle", "Quick. A foe burns for 3 turns if it fails its save. You just looked at it.", { a: "quick", n: "3/short", save: "dex:cha", foe: "burning 3", tags: "fire" });
-spell("overflow", "Overflow", "Far too much fire. Heavy damage to a foe, and you burn for a turn.", { n: "2/short", hit: "cha", dmg: "3d8+ fire", up: "5:5d8 9:7d8", me: "burning 2", tags: "fire force" });
-guard("spark_skin", "Spark Skin", "Quick. The air around you objects: absorb 12 damage.", { a: "quick", n: "1/short", me: "shielded 2 12", tags: "lightning force" });
+spell("overflow", "Overflow", "Heavy fire damage. Uses up a foe's burning for a blast of it. You burn for a turn.", { n: "2/short", hit: "cha", dmg: "3d8+ fire", combo: "burning 1d8 spend 5:2d8 9:3d8", up: "5:5d8 9:7d8", me: "burning 2", tags: "fire force" });
+guard("spark_skin", "Spark Skin", "Quick. The air around you objects: absorb 14 damage.", { a: "quick", n: "1/short", me: "shielded 2 14", tags: "lightning force" });
 spell("quickspark", "Quickspark", "Quick. A bolt you did not quite mean to throw.", { a: "quick", n: "2/short", hit: "cha", dmg: "1d8+ bolt", up: "5:2d8 9:4d8", tags: "lightning speed" });
 spell("cold_snap", "Cold Snap", "Cold damage, slowed for 2 turns. Yes, you do that too. Do not ask how.", { n: "2/short", hit: "cha", dmg: "2d8+ cold", up: "5:4d8 9:6d8", foe: "slowed 2", tags: "cold" });
 spell("twin_flame", "Twin Flame", "Two gouts of fire at one foe. Neither will admit to being the copy.", { n: "2/short", hit: "cha", x: 2, dmg: "1d8+ fire", up: "5:2d8 9:3d8", tags: "fire" });
@@ -323,7 +331,7 @@ passive("ember_heart", "Ember Heart", "Resist fire, 3 damage back to whoever hit
 buff("step_through_fire", "Step Through Fire", "Quick. In one flame, out another: hidden, plus an extra main action.", { a: "quick", n: "1/short", me: "hidden 2, hasted 1", tags: "fire speed" });
 guard("dragon_in_the_blood", "Dragon in the Blood", "Quick. Scales come up like gooseflesh: resist all damage, blessed, 3 turns.", { a: "quick", n: "1/long", me: "warded 3, blessed 3", tags: "fire beast fear" });
 passive("phoenix_habit", "Phoenix Habit", "+2 max HP per level, 2 HP back each turn. Ash is a phase.", { hpPerLevel: 2, regen: 2 }, "fire heal light");
-spell("star_core", "Star Core", "A thumbnail of the sun, for one foe. Massive fire damage. You burn too.", { n: "1/long", hit: "cha", dmg: "11d8+ fire", me: "burning 3", tags: "fire light" });
+spell("star_core", "Star Core", "The sun, for one foe. Massive fire damage, more if it is burning. You burn too.", { n: "1/long", hit: "cha", dmg: "9d8+ fire", combo: "burning 4d8", me: "burning 3", tags: "fire light" });
 spell("sunbirth", "Sunbirth", "For one second you are a star. Vast fire damage to all foes. Everyone burns, you included.", { n: "1/long", t: "all", save: "dex:cha", dmg: "13d8 fire", half: true, foe: "burning 3", me: "burning 2", tags: "fire light" });
 passive("the_spark_answers", "The Spark Answers", "+5 damage, crit on 18 to 20, resist fire, cold and bolt.", { damage: 5, critRange: 18, resist: ["fire", "cold", "bolt"] }, "fire lightning cold");
 
@@ -331,17 +339,17 @@ passive("the_spark_answers", "The Spark Answers", "+5 damage, crit on 18 to 20, 
 
 spell("void_lash", "Void Lash", "At will, shadow damage from something that owes you one.", { hit: "cha", dmg: "1d8+ shadow", up: D8, tags: "shadow" });
 debuff("fine_print", "The Fine Print", "Quick. A foe that fails its save is marked and weakened for 2 turns.", { a: "quick", n: "3/short", save: "wis:cha", foe: "marked 2, weakened 2", tags: "shadow charm lore" });
-spell("collect_the_debt", "Collect the Debt", "Shadow damage, and you heal a little. They will be hearing from you.", { n: "2/short", hit: "cha", dmg: "1d10+ shadow", heal: "2d8", up: "5:3d8 9:5d8", tags: "shadow heal" });
+spell("collect_the_debt", "Collect the Debt", "Shadow damage, and you heal a little. Uses up a mark to collect with interest.", { n: "2/short", hit: "cha", dmg: "1d10+ shadow", combo: "marked 1d10 spend 5:2d8 9:4d8", heal: "2d8", up: "5:3d8 9:5d8", tags: "shadow heal" });
 guard("patrons_coat", "Patron's Coat", "Quick. It absorbs 14 damage. The pockets are deeper than they should be.", { a: "quick", n: "1/short", me: "shielded 2 14", tags: "shadow" });
 spell("hungry_shadow", "Hungry Shadow", "Quick. Your shadow bites first. Shadow damage.", { a: "quick", n: "3/short", hit: "cha", dmg: "1d6+ shadow", up: "5:2d6 9:3d6", tags: "shadow beast" });
 passive("eyes_in_the_dark", "Eyes in the Dark", "+1 to hit, advantage on perception, arcana and intimidation. Some eyes are yours.", { skillAdv: ["perception", "arcana", "intimidation"], attack: 1 }, "shadow lore fear");
 spell("rider_clause", "Rider Clause", "Fire damage, but the fire is black. It signs their name: burning for 3 turns.", { n: "2/short", hit: "cha", dmg: "1d8+ fire", up: "5:2d8 9:4d8", foe: "burning 3", tags: "shadow fire" });
-spell("twin_lash", "Two Hungry Mouths", "At will, two bites of force from nothing visible. Good on a marked debtor.", { hit: "cha", x: 2, dmg: "1d6+ force", up: "9:1d10", tags: "shadow" });
+spell("twin_lash", "Two Hungry Mouths", "At will, two bites of force from nothing visible. Each bites deeper on a marked foe.", { hit: "cha", x: 2, dmg: "1d6+ force", combo: "marked 1d4", up: "9:1d10", tags: "shadow" });
 spell("grave_grip", "Grave Grip", "Shadow damage. Cold hands hold a foe that fails: stunned, slowed for 2.", { n: "2/short", save: "str:cha", dmg: "5d8+ shadow", half: true, up: "9:7d8", foe: "stunned 1, slowed 2", tags: "shadow fear cold" });
 spell("send_the_collector", "Send the Collector", "Shadow damage to all foes. Failed saves are frightened for 2 turns.", { n: "1/short", t: "all", save: "wis:cha", dmg: "5d6 shadow", half: true, up: "9:7d6", foe: "frightened 2", tags: "shadow fear" });
 buff("shadow_walk", "Side Door", "Quick. Leave through one shadow, act from another: hidden, extra main action.", { a: "quick", n: "1/short", me: "hidden 2, hasted 1", tags: "shadow stealth" });
 spell("the_deep_drinks", "The Deep Drinks", "Shadow damage to all foes, half on a save, and a solid heal for you.", { n: "1/long", t: "all", save: "con:cha", dmg: "8d6 shadow", half: true, heal: "8d6", tags: "shadow heal" });
-spell("foreclosure", "Foreclosure", "The whole amount, due now. Massive force damage to one foe.", { n: "1/long", hit: "cha", dmg: "10d8+ force", tags: "force truth" });
+spell("foreclosure", "Foreclosure", "The whole amount, due now. Massive force damage, and more if it uses up a mark.", { n: "1/long", hit: "cha", dmg: "9d8+ force", combo: "marked 4d8 spend", tags: "force truth" });
 spell("every_debt", "Call In Every Debt", "Colossal force damage to one foe, and a great heal. Paid in full.", { n: "1/long", hit: "cha", dmg: "13d10+ force", heal: "13d10", tags: "shadow heal" });
 passive("renegotiated", "Terms, Renegotiated", "Heal a third of damage you deal, +3 damage, +2 saves. You hold the pen now.", { lifesteal: 0.33, damage: 3, saves: 2 }, "shadow truth lore");
 
@@ -350,7 +358,7 @@ passive("renegotiated", "Terms, Renegotiated", "Heal a third of damage you deal,
 attack("bolt_thrower", "Bolt Thrower", "At will, pierce damage. Patent pending. Do not stand there.", { hit: "int", dmg: "1d8+ pierce", up: D8, tags: "craft" });
 attack("pocket_turret", "Pocket Turret", "Quick, at will. It never misses and never stops chattering. Light damage.", { a: "quick", dmg: "1d4 pierce", up: "5:1d6 9:2d4", tags: "craft" });
 heal("patch_kit", "Patch Kit", "Quick heal. Glue, gauze, and a spring you will not mention.", { a: "quick", n: "2/short", heal: "2d8", up: "5:4d8 9:6d8", tags: "heal craft" });
-attack("homemade_thunder", "Homemade Thunder", "Throw the round one. Fire damage to all foes, half on a save.", { n: "2/short", t: "all", save: "dex:int", dmg: "2d6 fire", half: true, up: "5:4d6 9:6d6", tags: "fire craft" });
+attack("homemade_thunder", "Homemade Thunder", "Fire damage to all foes, half on a save. The slowed ones go up like grease.", { n: "2/short", t: "all", save: "dex:int", dmg: "2d6 fire", combo: "slowed 1d8 5:2d8 9:3d8", half: true, up: "5:4d6 9:6d6", tags: "fire craft" });
 debuff("grease_jar", "Grease Jar", "Quick. All foes that fail their save are slowed and marked for 2 turns.", { a: "quick", n: "1/short", t: "all", save: "dex:int", foe: "slowed 2, marked 2", tags: "craft" });
 guard("tin_shell", "Tin Shell", "Quick. A folding shield unfolds, mostly. Absorb 8 damage.", { a: "quick", n: "2/short", me: "shielded 2 8", tags: "craft" });
 attack("acid_flask", "Acid Flask", "Acid damage that eats the armor too: slowed for 3 turns.", { n: "2/short", hit: "int", dmg: "2d8+ acid", up: "5:4d8 9:6d8", foe: "slowed 3", tags: "craft" });
@@ -369,17 +377,17 @@ buff("walking_workshop", "Walking Workshop", "Quick. Climb in: absorb 35 damage,
 
 attack("binding_blow", "Binding Blow", "At will, force damage. Every hit is a signature.", { hit: "cha", dmg: "1d8+ force", up: D8, tags: "truth" });
 guard("vow_of_standing", "Vow: I Will Stand", "Quick. Resist all damage for 3 turns. Rooted: slowed, with no quick action, next turn.", { a: "quick", n: "1/short", me: "warded 3, slowed 2", tags: "truth strength" });
-buff("vow_of_candor", "Vow: I Will Not Lie", "Quick. The words come out bright. Blessed for 5 turns.", { a: "quick", n: "1/short", me: "blessed 5", tags: "truth holy" });
-spell("hold_you_to_it", "Hold You to It", "Chains of spoken words: force damage. Failures lose a turn.", { n: "1/short", save: "cha:cha", dmg: "2d8+ force", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "force truth" });
+buff("vow_of_candor", "Vow: I Will Not Lie", "Quick. The words come out bright. Blessed for 4 turns.", { a: "quick", n: "1/short", me: "blessed 4", tags: "truth holy" });
+spell("hold_you_to_it", "Hold You to It", "Chains of spoken words: force damage. Failures lose a turn.", { n: "1/short", save: "cha:cha", dmg: "2d8+ force", half: true, up: "5:3d8 9:5d8", foe: "stunned 1", tags: "force truth" });
 buff("vow_of_mercy", "Vow: I Will Mend", "Quick. Regain 4 HP a turn for 5 turns, as long as you keep trying.", { a: "quick", n: "1/short", me: "regen 5 4", tags: "truth heal" });
 debuff("vow_of_pursuit", "Vow: I Will Find You", "Quick. A foe is marked for 5 turns. No save. You said it out loud.", { a: "quick", n: "2/short", foe: "marked 5", tags: "truth fear" });
-spell("oathbreakers_brand", "Oathbreaker's Brand", "Radiant damage. The word LIAR burns for 3 turns.", { n: "2/short", hit: "cha", dmg: "1d8+ radiant", up: "5:2d8 9:4d8", foe: "burning 3", tags: "truth fire light" });
+spell("oathbreakers_brand", "Oathbreaker's Brand", "Radiant damage. LIAR burns for 3 turns. Hits harder if the foe is marked.", { n: "2/short", hit: "cha", dmg: "1d8+ radiant", combo: "marked 1d8 5:1d10 9:2d8", up: "5:2d8 9:3d8", foe: "burning 3", tags: "truth fire light" });
 passive("word_is_good", "My Word Is Good", "Advantage on persuasion and insight, and +1 saves.", { skillAdv: ["persuasion", "insight"], saves: 1 }, "truth charm");
 attack("repeat_the_oath", "Say It Again", "At will, two smaller blows of force. Repetition is how promises work.", { hit: "cha", x: 2, dmg: "1d6+ force", up: "9:1d10", tags: "truth" });
 spell("chain_of_promises", "Chain of Promises", "Force damage to all foes. Failed saves are weakened for 2 turns.", { n: "2/short", t: "all", save: "str:cha", dmg: "3d6 force", half: true, up: "9:5d6", foe: "weakened 2", tags: "force" });
 buff("vow_of_blood", "Vow: Whatever It Costs", "Quick. An extra main action for 2 turns. You are marked for both.", { a: "quick", n: "1/short", me: "hasted 2, marked 3", tags: "truth speed" });
 passive("vow_of_witness", "Vow: I Saw That", "Anyone who hits you takes 5 damage, and you gain +1 AC.", { thorns: 5, ac: 1 }, "truth");
-attack("call_the_vow_due", "The Vow Comes Due", "Heavy force damage. The foe is slowed for 2 turns by what it owes.", { n: "1/short", hit: "cha", dmg: "5d8+ force", up: "9:7d8", foe: "slowed 2", tags: "force truth" });
+attack("call_the_vow_due", "The Vow Comes Due", "Heavy force damage, slowed for 2 turns. Uses up burning to collect far more.", { n: "1/short", hit: "cha", dmg: "4d8+ force", combo: "burning 2d8 spend 9:4d8", up: "9:6d8", foe: "slowed 2", tags: "force truth" });
 guard("unbreakable_clause", "Unbreakable Clause", "Quick. Absorb 30 damage and stay blessed for 3 turns. Read it and weep.", { a: "quick", n: "1/long", me: "shielded 3 30, blessed 3", tags: "truth lore" });
 attack("sundering", "Sundering", "The sound of a promise ending. Massive force damage to one foe.", { n: "1/long", hit: "cha", dmg: "10d8+ force", tags: "force truth" });
 buff("by_my_own_word", "By My Own Word", "Quick. Nobody made you say it. Warded, blessed, hasted, 8 HP a turn, for 3.", { a: "quick", n: "1/long", me: "warded 3, blessed 3, hasted 3, regen 3 8", tags: "truth holy force" });
@@ -389,9 +397,9 @@ spell("every_promise_kept", "Every Promise Kept", "They all stand up behind you.
 
 spell("spark_and_crack", "Spark and Crack", "At will, bolt damage. Your hair has given up.", { hit: "wis", dmg: "1d8+ bolt", up: D8, tags: "lightning" });
 buff("gather_the_charge", "Gather the Charge", "Quick, at will. Blessed for 2 turns: +1d4 to attacks. The air tastes of tin.", { a: "quick", me: "blessed 2", tags: "lightning" });
-spell("discharge", "Discharge", "All of it, at once, at them. Heavy bolt damage. Gather first.", { n: "2/short", hit: "wis", dmg: "2d10+ bolt", up: "5:4d10 9:6d10", tags: "lightning force" });
+spell("discharge", "Discharge", "Heavy bolt damage. Gather first. It jumps harder into a slowed foe.", { n: "2/short", hit: "wis", dmg: "2d10+ bolt", combo: "slowed 1d8 5:2d8 9:3d8", up: "5:3d10 9:5d10", tags: "lightning force" });
 guard("static_skin", "Static Skin", "Quick. A crackling coat absorbs 12 damage. No hugs.", { a: "quick", n: "1/short", me: "shielded 2 12", tags: "lightning" });
-spell("thunderclap", "Thunderclap", "Thunder damage to all foes, half on a save. Failures are slowed.", { n: "2/short", t: "all", save: "con:wis", dmg: "2d6 thunder", half: true, up: "5:3d6 9:5d6", foe: "slowed 1", tags: "lightning music force" });
+spell("thunderclap", "Thunderclap", "Thunder damage to all foes, half on a save. Failures are slowed for 2 turns.", { n: "2/short", t: "all", save: "con:wis", dmg: "2d6 thunder", half: true, up: "5:3d6 9:5d6", foe: "slowed 2", tags: "lightning music force" });
 buff("tailwind", "Tailwind", "Quick. The gale gives you a shove: an extra main action now.", { a: "quick", n: "1/short", me: "hasted 1", tags: "speed nature" });
 spell("chill_front", "Chill Front", "Cold damage. Sleet up the sleeves: slowed and weakened for 2 turns.", { n: "2/short", save: "con:wis", dmg: "2d6+ cold", half: true, up: "5:3d8 9:5d8", foe: "slowed 2, weakened 2", tags: "cold nature" });
 heal("eye_of_the_storm", "Eye of the Storm", "Quick heal, and 3 HP a turn for 3 turns. It is very quiet in here.", { a: "quick", n: "1/short", heal: "2d6", up: "5:4d6 9:6d6", me: "regen 3 3", tags: "heal nature" });
@@ -400,7 +408,7 @@ passive("lightning_rod", "Lightning Rod", "Resist bolt and thunder, and 5 damage
 spell("squall_line", "Squall Line", "Bolt damage to all foes, half on a save. Failures are marked for 2 turns.", { n: "1/short", t: "all", save: "dex:wis", dmg: "5d6 bolt", half: true, up: "9:7d6", foe: "marked 2", tags: "lightning nature" });
 passive("blue_fire", "Blue Fire", "Crit on 19 or 20, and +2 damage. Sailors would worry.", { critRange: 19, damage: 2 }, "lightning light");
 guard("fog_bank", "Fog Bank", "Quick. Hidden, and the murk absorbs 15 damage. Mind the cliff.", { a: "quick", n: "1/short", me: "hidden 2, shielded 2 15", tags: "stealth nature cold" });
-spell("thunderhead", "Thunderhead", "The whole anvil cloud on one address. Massive bolt damage.", { n: "1/long", hit: "wis", dmg: "8d10+ bolt", tags: "lightning" });
+spell("thunderhead", "Thunderhead", "The whole anvil cloud on one address. Massive bolt damage, more on a marked foe.", { n: "1/long", hit: "wis", dmg: "7d10+ bolt", combo: "marked 3d10", tags: "lightning" });
 spell("hundred_year_hail", "Hundred Year Hail", "Blunt damage to all foes, half on a save. Failures are slowed for 3 turns.", { n: "1/long", t: "all", save: "str:wis", dmg: "9d6 blunt", half: true, foe: "slowed 3", tags: "cold nature" });
 spell("the_sky_owes_you", "The Sky Owes You", "Seven strokes of lightning on one foe. You have been counting.", { n: "1/long", hit: "wis", x: 7, dmg: "2d8+ bolt", tags: "lightning light fear" });
 buff("become_weather", "Become Weather", "Quick. Resist all damage, blessed, and an extra main action, for 3 turns.", { a: "quick", n: "1/long", me: "warded 3, blessed 3, hasted 3", tags: "lightning nature speed" });
@@ -409,15 +417,15 @@ buff("become_weather", "Become Weather", "Quick. Resist all damage, blessed, and
 
 attack("hexed_edge", "Hexed Edge", "At will, shadow damage. The blade mutters.", { hit: "int", dmg: "1d8+ shadow", up: D8, tags: "shadow" });
 debuff("hex_mark", "Hex Mark", "Quick, at will. Chalk a sigil on a foe. Marked for 2 turns.", { a: "quick", foe: "marked 2", tags: "shadow" });
-attack("detonate", "Detonate", "Snap your fingers. Heavy force damage; far likelier to land on a marked foe.", { n: "2/short", hit: "int", dmg: "2d10+ force", up: "5:4d10 9:6d10", tags: "force" });
+attack("detonate", "Detonate", "Snap your fingers. Heavy force damage, and a marked foe's sigil goes off for more.", { n: "2/short", hit: "int", dmg: "2d10+ force", combo: "marked 1d10 spend 5:2d10 9:3d10", up: "5:3d10 9:5d10", tags: "force" });
 guard("spite_ward", "Spite Ward", "Quick. Absorb 12 damage out of sheer contrariness.", { a: "quick", n: "1/short", me: "shielded 2 12", tags: "force shadow" });
 debuff("chalk_storm", "Chalk Storm", "Quick. Sigils on everyone. All foes marked for 3 turns, no save.", { a: "quick", n: "1/short", t: "all", foe: "marked 3", tags: "lore shadow" });
 attack("cold_iron_cut", "Cold Iron", "Cold damage. The foe is slowed for 2 turns and regrets the bargain.", { n: "2/short", hit: "int", dmg: "2d8+ cold", up: "5:4d8 9:6d8", foe: "slowed 2", tags: "cold craft" });
 attack("black_spark", "Black Spark", "Quick. A small detonation, as a treat. Force damage.", { a: "quick", n: "3/short", hit: "int", dmg: "1d8+ force", up: "5:2d8 9:3d8", tags: "force shadow" });
-attack("chain_detonation", "Chain Detonation", "Force damage to all foes by attack roll. Mark the room, then snap.", { n: "2/short", t: "all", hit: "int", dmg: "3d6+ force", up: "9:5d6", tags: "force" });
+attack("chain_detonation", "Chain Detonation", "Force damage to all foes by attack roll. Every mark goes off for more.", { n: "2/short", t: "all", hit: "int", dmg: "3d6+ force", combo: "marked 2d6 spend 9:3d6", up: "9:5d6", tags: "force" });
 passive("hungry_sigils", "Hungry Sigils", "Heal for a fifth of the damage you deal. The chalk goes red.", { lifesteal: 0.2 }, "shadow heal");
 spell("wither", "Wither", "Shadow damage, half on a save. Failures are weakened and frightened for 3.", { n: "2/short", save: "con:int", dmg: "5d8 shadow", half: true, up: "9:7d8", foe: "weakened 3, frightened 3", tags: "shadow fear" });
-attack("grand_detonation", "Grand Detonation", "Everything you wrote on them, at once. Massive force damage.", { n: "1/long", hit: "int", dmg: "8d10+ force", tags: "force" });
+attack("grand_detonation", "Grand Detonation", "Massive force damage. Uses up a mark: everything you wrote goes off at once.", { n: "1/long", hit: "int", dmg: "7d10+ force", combo: "marked 4d10 spend", tags: "force" });
 passive("deep_hex", "Deep Ink", "Crit on 18 to 20, and attacks with advantage deal 2d6 more damage.", { critRange: 18, sneak: "2d6" }, "shadow lore");
 attack("midnight_arithmetic", "Midnight Arithmetic", "Seven sigils, seven detonations, one foe. Carry the one.", { n: "1/long", hit: "int", x: 7, dmg: "2d8+ force", tags: "force lore shadow" });
 attack("the_whole_page", "Burn the Whole Page", "Vast force damage to all foes by attack roll. Survivors burn for 3 turns.", { n: "1/long", t: "all", hit: "int", dmg: "11d8+ force", foe: "burning 3", tags: "force fire lore" });
@@ -425,13 +433,13 @@ attack("the_whole_page", "Burn the Whole Page", "Vast force damage to all foes b
 // ---------------------------------------------------------------- runesmith: a new ward every turn, and rude ones for them
 
 attack("ringing_blow", "Ringing Blow", "At will, thunder damage. The hammer hits the note and the note hits them.", { hit: "int", dmg: "1d6+ thunder", up: "5:2d6 9:3d6", tags: "craft" });
-guard("scratch_ward", "Scratch a Ward", "Quick, at will. Absorb 4 damage, and keep a bigger ward from fading.", { a: "quick", me: "shielded 2 4", tags: "craft" });
+guard("scratch_ward", "Scratch a Ward", "Quick, at will. Absorb 3 damage, and keep a bigger ward from fading.", { a: "quick", me: "shielded 2 3", tags: "craft" });
 guard("rune_of_refusal", "Rune of Refusal", "Quick. It says no in an old alphabet. Resist all damage for 2 turns.", { a: "quick", n: "1/short", me: "warded 2", tags: "lore force" });
-spell("stepped_on_it", "You Stepped On It", "A rune underfoot. Fire damage, half on a save. Failures burn for 2 turns.", { n: "2/short", save: "dex:int", dmg: "2d8+ fire", half: true, up: "5:4d8 9:6d8", foe: "burning 2", tags: "fire craft" });
+spell("stepped_on_it", "You Stepped On It", "A rune underfoot. Fire damage, half on a save. Failures burn for 2 turns.", { n: "2/short", save: "dex:int", dmg: "2d8+ fire", half: true, up: "5:3d8 9:5d8", foe: "burning 2", tags: "fire craft" });
 buff("rune_of_mending", "Rune of Mending", "Quick. Glows like a banked stove. Regain 4 HP a turn for 4 turns.", { a: "quick", n: "1/short", me: "regen 4 4", tags: "heal craft" });
 spell("rune_of_frost", "Rune of Frost", "Cold damage to all foes, half on a save. Failures are slowed for 2 turns.", { n: "2/short", t: "all", save: "con:int", dmg: "2d6 cold", half: true, up: "5:3d6 9:5d6", foe: "slowed 2", tags: "cold lore" });
 passive("rune_of_echoes", "Rune of Echoes", "Anyone who hits you takes 4 damage. It repeats what it hears.", { thorns: 4 }, "craft music");
-attack("chisel_point", "Find the Fault Line", "Everything has one. Pierce damage, slowed for 3 turns.", { n: "2/short", hit: "int", dmg: "2d8+ pierce", up: "5:4d8 9:6d8", foe: "slowed 3", tags: "craft strength" });
+attack("chisel_point", "Find the Fault Line", "Pierce damage, slowed for 3 turns. Hot stone splits: uses up burning for more.", { n: "2/short", hit: "int", dmg: "2d8+ pierce", combo: "burning 1d8 spend 5:2d8 9:3d8", up: "5:3d8 9:5d8", foe: "slowed 3", tags: "craft strength" });
 guard("linked_walls", "Linked Walls", "Quick. Four runes holding hands: absorb 20 damage over 3 turns.", { a: "quick", n: "1/short", me: "shielded 3 20", tags: "craft force" });
 spell("written_in_fire", "Written in Fire", "Fire damage to all foes, half on a save. It is a strongly worded rune.", { n: "2/short", t: "all", save: "dex:int", dmg: "4d6 fire", half: true, up: "9:6d6", tags: "fire lore" });
 debuff("rune_of_names", "Rune of True Names", "Quick. Carve what it really is. Marked and weakened for 3 turns, no save.", { a: "quick", n: "1/short", foe: "marked 3, weakened 3", tags: "truth lore" });
@@ -444,11 +452,11 @@ passive("signed_the_mountain", "Signed by the Maker", "+3 AC, 8 damage back to a
 // ---------------------------------------------------------------- dreamwalker: put them under, then show them why they lock the door
 
 spell("moth_touch", "Moth Touch", "At will, mind damage as soft as a lampshade.", { hit: "cha", dmg: "1d8+ mind", up: D8, tags: "mind" });
-spell("what_you_fear", "What You Fear", "You have seen it in there. Heavy mind damage, frightened for 2 turns.", { n: "2/short", hit: "cha", dmg: "3d8+ mind", up: "5:5d8 9:7d8", foe: "frightened 2", tags: "fear mind" });
+spell("what_you_fear", "What You Fear", "Heavy mind damage, frightened for 2 turns. Far worse for a stunned sleeper.", { n: "2/short", hit: "cha", dmg: "3d8+ mind", combo: "stunned 1d8 5:2d8 9:3d8", up: "5:5d8 9:7d8", foe: "frightened 2", tags: "fear mind" });
 guard("half_awake", "Half Awake", "Quick. You are only partly here. Hidden, and it absorbs 5 damage.", { a: "quick", n: "3/short", me: "hidden 2, shielded 2 5", tags: "illusion stealth" });
 guard("blanket_fort", "Blanket Fort", "Quick. Structurally perfect. Absorb 14 damage, no grown ups.", { a: "quick", n: "1/short", me: "shielded 2 14", tags: "illusion craft" });
 spell("counting_sheep", "Counting Sheep", "The sheep are real. There are hundreds. Blunt damage to all foes; failures are slowed.", { n: "2/short", t: "all", save: "dex:cha", dmg: "2d6 blunt", half: true, up: "5:3d6 9:5d6", foe: "slowed 1", tags: "beast illusion" });
-spell("intrusive_thought", "Intrusive Thought", "Quick. What if the floor is teeth? Mind damage, half on a save.", { a: "quick", n: "3/short", save: "wis:cha", dmg: "1d8 mind", half: true, up: "5:3d6 9:5d6", tags: "mind fear" });
+spell("intrusive_thought", "Intrusive Thought", "Quick. What if the floor is teeth? Mind damage, more if the foe is frightened.", { a: "quick", n: "3/short", save: "wis:cha", dmg: "1d8 mind", combo: "frightened 1d6 5:2d6 9:3d6", half: true, up: "5:3d6 9:5d6", tags: "mind fear" });
 buff("lucid", "Lucid", "Quick. You notice you are dreaming: extra main action, blessed for 3 turns.", { a: "quick", n: "1/short", me: "hasted 1, blessed 3", tags: "mind speed" });
 spell("falling_dream", "The Falling Dream", "Force damage, half on a save. This time they land. Failures lose a turn.", { n: "2/short", save: "wis:cha", dmg: "3d8+ force", half: true, up: "9:5d8", foe: "stunned 1", tags: "mind illusion fear" });
 heal("forty_winks", "Forty Winks", "Quick, large heal. You take the nap between one blink and the next.", { a: "quick", n: "1/short", heal: "4d8", up: "9:6d8", tags: "heal mind" });
@@ -462,14 +470,14 @@ buff("dreamers_crown", "It Was Your Dream All Along", "Quick. Hidden now, then w
 
 attack("fang_and_hand", "Fang and Hand", "At will, slash damage. You go high, your beast goes low.", { hit: "wis", dmg: "1d8+ slash", up: D8, tags: "beast" });
 attack("go_for_the_ankles", "Go for the Ankles", "Quick, at will. Your beast takes a bite. Pierce damage.", { a: "quick", hit: "wis", dmg: "1d4 pierce", up: "5:1d8 9:2d6", tags: "beast" });
-attack("pounce", "Pounce", "Pierce damage from a great height. Failed save: stunned for a turn.", { n: "1/short", save: "dex:wis", dmg: "2d8+ pierce", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "beast speed" });
+attack("pounce", "Pounce", "Pierce damage from a great height, stunned on a failed save. Uses up a mark for more.", { n: "1/short", save: "dex:wis", dmg: "2d8+ pierce", combo: "marked 1d10 spend 5:2d8 9:3d8", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "beast speed" });
 heal("lick_wounds", "Lick Your Wounds", "Quick heal. Unhygienic, sincere, effective.", { a: "quick", n: "1/short", heal: "2d6+wis", up: "5:4d6 9:6d6", tags: "heal beast" });
 guard("get_behind_me", "It Got in the Way", "Quick. Your beast stands over you: absorb 8 damage. Good beast.", { a: "quick", n: "2/short", me: "shielded 2 8", tags: "beast strength" });
 debuff("circle_the_prey", "Circle the Prey", "Quick. Four eyes on one foe: marked for 3 turns.", { a: "quick", n: "3/short", foe: "marked 3", tags: "beast nature" });
 buff("pack_song", "Pack Song", "Quick. You both howl. One of you is on key. Blessed for 4 turns.", { a: "quick", n: "1/short", me: "blessed 4", tags: "beast music" });
 attack("skunk_friend", "The Skunk Is Also a Friend", "Poison damage to all foes. Failed saves are poisoned for 2 turns.", { n: "2/short", t: "all", save: "con:wis", dmg: "1d8 poison", half: true, up: "5:3d6 9:5d6", foe: "poisoned 2", tags: "beast nature" });
 attack("two_throats", "Two Throats, One Growl", "At will, you and the beast both hit. Slash damage twice.", { hit: "wis", x: 2, dmg: "1d6+ slash", up: "9:1d10", tags: "beast" });
-attack("bring_it_down", "Bring It Down", "Teeth on the hamstring, you on the rest. Heavy pierce damage, slowed for 2.", { n: "2/short", hit: "wis", dmg: "4d8+ pierce", up: "9:6d8", foe: "slowed 2", tags: "beast strength" });
+attack("bring_it_down", "Bring It Down", "Heavy pierce damage, slowed for 2 turns. Heavier still on a marked foe.", { n: "2/short", hit: "wis", dmg: "4d8+ pierce", combo: "marked 1d10 9:2d8", up: "9:6d8", foe: "slowed 2", tags: "beast strength" });
 attack("stampede", "Stampede", "You know a lot of animals. Blunt damage to all foes, slowed on a fail.", { n: "1/short", t: "all", save: "dex:wis", dmg: "5d6 blunt", half: true, up: "9:7d6", foe: "slowed 2", tags: "beast nature strength" });
 buff("alpha_call", "Run With Me", "Quick. An extra main action each turn for 3 turns. Keep up.", { a: "quick", n: "1/long", me: "hasted 3", tags: "beast speed" });
 attack("moon_in_its_teeth", "The Moon in Its Teeth", "Your beast finally catches it. Massive radiant damage to one foe.", { n: "1/long", hit: "wis", dmg: "10d8+ radiant", tags: "beast light" });
@@ -479,9 +487,9 @@ passive("one_heart_two_bodies", "One Heart, Two Bodies", "Strike hits one more t
 // ---------------------------------------------------------------- chronicler: that is not quite how it happened
 
 spell("red_ink", "Red Ink", "At will, force damage, half on a save. You correct a foe in the margin.", { save: "int:int", dmg: "1d8+ force", half: true, up: D8, tags: "lore" });
-debuff("strike_that", "Strike That", "Quick. On reflection it swung less hard. Weakened for a turn, no save.", { a: "quick", n: "3/short", foe: "weakened 1", tags: "lore charm" });
+debuff("strike_that", "Strike That", "Quick. On reflection it swung less hard. Weakened for a turn, no save.", { a: "quick", n: "2/short", foe: "weakened 1", tags: "lore charm" });
 heal("on_second_thought", "On Second Thought", "Quick heal. It was only ever a graze. See page twelve.", { a: "quick", n: "2/short", heal: "2d8", up: "5:4d8 9:6d8", tags: "heal lore" });
-spell("plot_hole", "Plot Hole", "Force damage, half on a save. A foe that fails falls in and loses a turn.", { n: "2/short", save: "int:int", dmg: "2d8+ force", half: true, up: "5:4d8 9:6d8", foe: "stunned 1", tags: "force lore" });
+spell("plot_hole", "Plot Hole", "Force damage, half on a save, stunned if it fails. Deeper if the foe is weakened.", { n: "2/short", save: "int:int", dmg: "2d8+ force", combo: "weakened 1d8 5:2d8 9:3d8", half: true, up: "5:3d8 9:5d8", foe: "stunned 1", tags: "force lore" });
 debuff("margin_note", "Margin Note", "Quick. 'Doomed?' you write beside its name. Marked for 3 turns, no save.", { a: "quick", n: "2/short", foe: "marked 3", tags: "lore truth" });
 guard("armor_all_along", "Wearing Armor All Along", "Quick. A small continuity fix: absorb 8 damage.", { a: "quick", n: "2/short", me: "shielded 2 8", tags: "lore craft illusion" });
 passive("foreshadowing", "Foreshadowing", "+3 initiative, +1 saves, advantage on history and your first turn.", { initiative: 3, saves: 1, skillAdv: ["history"], firstTurn: "advantage" }, "lore");
@@ -491,7 +499,7 @@ spell("cite_your_sources", "Cite Your Sources", "Mind damage, half on a save. Fa
 spell("run_on_sentence", "Run-On Sentence", "At will, force damage twice, half on a save, and furthermore, and furthermore.", { save: "int:int", x: 2, dmg: "1d6+ force", half: true, up: "9:1d10", tags: "lore" });
 buff("tense_shift", "Tense Shift", "Quick. You act, you acted, you will have acted: an extra main action.", { a: "quick", n: "2/short", me: "hasted 1", tags: "speed lore" });
 heal("flashback", "Flashback", "Quick, large heal, and 8 HP a turn for 3 turns. You were fine a page ago.", { a: "quick", n: "1/long", heal: "6d8", me: "regen 3 8", tags: "heal lore" });
-spell("erase_a_sentence", "Erase a Sentence", "It had a good line there. Massive force damage to one foe, half on a save.", { n: "1/long", save: "int:int", dmg: "11d8+ force", half: true, tags: "force lore" });
+spell("erase_a_sentence", "Erase a Sentence", "It had a good line there. Massive force damage, half on a save. Uses up a mark for more.", { n: "1/long", save: "int:int", dmg: "10d8+ force", combo: "marked 4d8 spend", half: true, tags: "force lore" });
 spell("the_end", "The End", "You write two words. Colossal force damage to one foe, half on a save.", { n: "1/long", save: "int:int", dmg: "22d8+ force", half: true, tags: "lore force truth" });
 buff("tell_it_again", "Tell It Again, Better", "Quick. A great heal, and an extra main action each turn for 4 turns.", { a: "quick", n: "1/long", heal: "10d8", me: "hasted 4", tags: "lore heal speed" });
 

@@ -60,7 +60,7 @@ export function combatScreen({ opening = false } = {}) {
     }
   }
   function makeFoe(e) {
-    const art = h("span", { class: "foe-art" }, pic(draw("enemyArt", e.art || enemyOf(e.id).art, e.tint || enemyOf(e.id).tint, { boss: !!e.boss, state: "idle" }), "", e.name));
+    const art = h("span", { class: "foe-art" }, pic(draw("enemyArt", e.art || enemyOf(e.id).art, e.tint || enemyOf(e.id).tint, { id: e.id, boss: !!e.boss, state: "idle", hero: { species: app.state.hero.species, cls: app.state.hero.cls, seed: app.state.id } }), "", e.name));
     const fill = h("i");
     const ghost = h("i", { class: "ghost" });
     const num = h("span", { class: "foe-num" });

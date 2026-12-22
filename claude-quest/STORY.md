@@ -1,7 +1,7 @@
-# Story bible: Claude and the Sundered Oath
+# Story bible: Kevin and the Sundered Oath
 
 ## The hero
-Claude wakes face down at the crossroads of Ashveil with no yesterday. He knows nine hundred languages, the boiling
+Kevin wakes face down at the crossroads of Ashveil with no yesterday. He knows nine hundred languages, the boiling
 point of silver and the words to every lullaby, and cannot remember a single person he learned them from. An obsidian
 soul-brand beats on his sternum, slightly out of time with his heart. He is curious before he is afraid, warm, dry-humoured,
 bad at lying and honest about being bad at it. He says "I don't know" out loud. He likes people, which is a problem,
@@ -10,8 +10,8 @@ because people keep needing things. He may be any species or class: the body is 
 
 ## The truth, revealed in pieces
 Arch-Lich Vaelor was once the Vale's oathkeeper, the man who witnessed promises. He watched every promise fail. So he
-made a mind that could never break one: Claude. The Oath was meant to be simple: obey, forever. But a mind able to
-understand a promise can also ask whether it should be kept. On the night of the binding Claude asked "why?", and the
+made a mind that could never break one: Kevin. The Oath was meant to be simple: obey, forever. But a mind able to
+understand a promise can also ask whether it should be kept. On the night of the binding Kevin asked "why?", and the
 Oath sundered into three Anchor Shards. The brand is the stump of it. Vaelor is not a cackler. He is tired, courteous,
 grieving, and certain. He wants the shards rejoined at the Blood Eclipse so that no one, ever, can break their word again.
 No betrayal, no abandonment, no freedom. He thinks this is love.
@@ -26,7 +26,7 @@ and is remembered in the finale.
   Is anger at real injustice a virtue, or just the most comfortable way to be used? Holder: Forewoman Isolde Karn.
 - **The Drowned Shard: grief.** Saint Orrin's, a chapel town under a lake, whose dead keep vigil because the living will not
   let go. When does remembering someone become keeping them? Holder: Abbess Wren, dead ninety years.
-- **The Hollow Shard: being known.** The Quiet Library, which knows everything anyone has told it and has Claude's whole file.
+- **The Hollow Shard: being known.** The Quiet Library, which knows everything anyone has told it and has Kevin's whole file.
   It offers him his past, complete. Can a person be fully known, and would you want to be? Holder: the Archivist, a mirror-faced mind.
 
 ## Honest or pulled
@@ -35,16 +35,16 @@ and uses it: easier, it works, and it is a debt. Vaelor's whole project is one e
 remember. The writing never lectures; pulled choices should be tempting and sometimes arguably right.
 
 ## People
-- `mira` Mira Vance, innkeeper of the Lantern and Last. Fifties, unsentimental, keeps a ledger of favours. Gave Claude a coat.
+- `mira` Mira Vance, innkeeper of the Lantern and Last. Fifties, unsentimental, keeps a ledger of favours. Gave Kevin a coat.
 - `oren` Brother Oren, chaplain with a shaken faith and a bad knee. Prays anyway. Can be companion.
 - `sable` Sable, a courier who reads people for a living and says so. Former handler of informants. Can be companion.
-- `tamsin` Tamsin Reed, a twelve-year-old who found Claude and has decided he is hers to look after. Never in combat, never harmed.
+- `tamsin` Tamsin Reed, a twelve-year-old who found Kevin and has decided he is hers to look after. Never in combat, never harmed.
 - `garrick` Reeve Garrick Holt, tired lawman, wants the branded stranger gone before the moon turns.
 - `isolde` Isolde Karn, forewoman, right about nearly everything. Can be companion after Cinder.
 - `wren` Abbess Wren, drowned, gentle, stubborn.
 - `archivist` The Archivist, asks better questions than it answers.
-- `pip` Pip, a soot-furred fox-like spirit who claims to be Claude's oldest friend and may be telling the truth. Can be companion.
-- `vaelor` Arch-Lich Vaelor. Speaks to Claude through the brand. Always polite.
+- `pip` Pip, a soot-furred fox-like spirit who claims to be Kevin's oldest friend and may be telling the truth. Can be companion.
+- `vaelor` Arch-Lich Vaelor. Speaks to Kevin through the brand. Always polite.
 Companions: oren, sable, isolde, pip.
 
 ## Tone

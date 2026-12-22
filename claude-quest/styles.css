@@ -1,4 +1,4 @@
-/* Claude and the Sundered Oath. One palette for every theme: obsidian, ember, teal, bone. */
+/* Kevin and the Sundered Oath. One palette for every theme: obsidian, ember, teal, bone. */
 
 :root {
   color-scheme: dark;
@@ -130,7 +130,7 @@ small { font-size: .84rem; }
 .bar { display: flex; align-items: center; gap: 4px; padding: calc(var(--safe-t) + 6px) var(--gut-r) 6px max(6px, var(--safe-l)); }
 .bar-title { font-size: 1.24rem; }
 .maker { display: flex; flex-direction: column; background: var(--obsidian); }
-.maker > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: linear-gradient(rgb(13 10 16 / .82), transparent); }
+.maker > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: linear-gradient(rgb(13 10 16 / .94) 60%, transparent); padding-bottom: 14px; }
 .maker-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .maker-stage { position: relative; height: clamp(250px, 40vh, 380px); overflow: hidden; }
 .maker-back, .maker-back svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -760,6 +760,7 @@ button.chip { min-height: 44px; border-radius: 22px; }
   .drawer { margin: 0 0 0 auto; height: 100%; max-height: none; width: 480px; border-radius: 0; }
   .drawer[open] { animation-name: slide-side; }
   .maker-scroll { display: grid; grid-template-columns: 42% 1fr; overflow: hidden; }
+  .maker > .bar { right: 58%; }
   .maker-stage { height: 100%; }
   .maker-face { width: clamp(230px, 24vw, 340px); bottom: 32%; }
   .maker-id { bottom: 14%; }
@@ -772,6 +773,16 @@ button.chip { min-height: 44px; border-radius: 22px; }
   .title-shade { background: radial-gradient(ellipse at 50% 60%, rgb(11 8 16 / .82), rgb(11 8 16 / .2) 70%); }
 }
 @keyframes slide-side { from { transform: translateX(60px); opacity: 0; } }
+
+/* ------------------------------------------------ living art (kept in step with ART_CSS in js/art.js) */
+.art-drift,.art-flicker,.art-glow{transform-box:fill-box;transform-origin:50% 100%}
+.art-drift{animation:art-drift 9s ease-in-out infinite alternate}
+.art-flicker{animation:art-flicker 1.7s ease-in-out infinite alternate}
+.art-glow{animation:art-glow 4.2s ease-in-out infinite alternate}
+@keyframes art-drift{from{transform:translate(-3px,1px)}to{transform:translate(4px,-4px)}}
+@keyframes art-flicker{0%{opacity:1}45%{opacity:.82}60%{opacity:.96}100%{opacity:.7}}
+@keyframes art-glow{from{opacity:.72}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.art-drift,.art-flicker,.art-glow{animation:none}}
 
 /* ------------------------------------------------ stillness */
 .calm *, .calm *::before, .calm *::after, .calm dialog::backdrop { animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; scroll-behavior: auto !important; }

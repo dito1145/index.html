@@ -17,7 +17,7 @@ export const STORY_MODEL = "claude-sonnet-5-6";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2023-06-01";
-const KEY_SLOT = "claude-quest.key";
+const KEY_SLOT = "sundered-oath.key";
 const FAST_MAX_TOKENS = 1000;
 const STORY_MAX_TOKENS = 4000; // thinking counts against this
 const ARTIFACT_WAIT_MS = 15000;

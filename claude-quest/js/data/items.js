@@ -196,7 +196,7 @@ const list = [
     text: "Issued to you, in your handwriting, on a date you do not remember. Under Occupation it says 'undecided.'"
   },
   {
-    id: "claudes_file", name: "Your File", kind: "key", price: 0,
+    id: "heros_file", name: "Your File", kind: "key", price: 0,
     text: "Thicker than you expected and warmer than paper ought to be. Your name is on the tab. Someone has written 'fragile' and someone else has crossed it out."
   },
   {

@@ -58,6 +58,7 @@ function worth(engine, view, act) {
       else if (a.damage) {
         const stat = a.damage.stat ? h.mods[(a.roll && a.roll.stat) || w.stat] : 0;
         dmg = (avgOf(diceAt(a, a.damage.dice, h.level)) + stat + h.passives.damage + (a.kind === "attack" ? armed : 0)) * (a.hits || 1);
+        if (act.combo && act.combo.on.includes(x.key)) dmg += avgOf(act.combo.dice) * (act.combo.consume ? 1 : a.hits || 1);
       }
       const type = a ? a.damage && a.damage.type : w.type;
       if (x.immune.includes(type)) dmg = 0;
@@ -69,6 +70,9 @@ function worth(engine, view, act) {
       for (const c of (a && a.apply) || []) {
         if (c.to === "self" || x.conditions.some((y) => y.id === c.cond)) continue;
         n += p * ({ stunned: x.steady ? 0 : threat * c.turns * 1.2, weakened: threat * 0.5 * c.turns, frightened: threat * 0.25 * c.turns, poisoned: (threat * 0.25 + 2.5) * c.turns, burning: 3.5 * c.turns, marked: myHit * 0.25 * Math.min(2, c.turns), slowed: myHit * 0.1 * c.turns }[c.cond] || 0);
+        // Set up a follow-up that is ready to go.
+        const next = view.actions.find((o) => o.combo && o.combo.cond === c.cond && o.id !== act.id && o.left !== 0 && (o.action !== "quick" || act.action !== "quick"));
+        if (next) n += p * avgOf(next.combo.dice) * 0.6;
       }
       return n;
     };

@@ -12,6 +12,7 @@ export const db = {
   skills: new Map(),
   scenes: new Map(),
   storyQuests: new Set(),
+  learnedAt: new Map(), // ability id -> the first level any class can have it
 };
 
 const SLOTS = {
@@ -32,8 +33,23 @@ export function useData(data) {
   for (const [name, slot] of Object.entries(SLOTS)) {
     if (data[name] !== undefined) db[slot] = index(data[name]);
   }
+  if (data.CLASSES !== undefined) db.learnedAt = learnLevels(db.classes);
   if (data.SCENES !== undefined) db.storyQuests = questIds(db.scenes);
 }
+
+function learnLevels(classes) {
+  const at = new Map();
+  for (const c of classes.values()) {
+    for (const id of arr(c.start)) at.set(id, 1);
+    for (const [level, ids] of Object.entries(isObj(c.choices) ? c.choices : {})) {
+      for (const id of arr(ids)) at.set(id, Math.min(num(Number(level), 1), at.get(id) || 10));
+    }
+  }
+  return at;
+}
+
+// Wards and slow healing grow a little for each level past the one that first offers the ability.
+export const grown = (id, value, level) => Math.round(value * (1 + BAL.wardGrowth * Math.max(0, level - (db.learnedAt.get(id) || 1))));
 
 function index(list) {
   const map = new Map();
@@ -116,6 +132,7 @@ export const BAL = {
   crowdHp: [1, 1.12, 0.78, 0.6, 0.5, 0.44, 0.4],
   crowdDmg: [1, 1.45, 0.92, 0.72, 0.6, 0.52, 0.46],
   vulnerable: 1.5,
+  wardGrowth: 0.1,
 };
 
 export function skillName(id) {

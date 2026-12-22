@@ -518,9 +518,9 @@ export default [
 
   {
     id: "hollow.vaelor_file", region: "hollow", title: "What Is Owed", backdrop: "archive", mood: "tense", speaker: "vaelor",
-    first: [{ flag: "met_vaelor" }, { flag: "knows_maker" }, { xp: 10 }, { note: "Read Vaelor's own file: once an oathkeeper, he saw 906 oaths kept out of 4,112, and then made a mind that could not break its word." }],
+    first: [{ flag: "met_vaelor" }, { flag: "knows_maker" }, { xp: 10 }, { note: "Read Vaelor's own file: once an oathkeeper, he saw 906 oaths kept out of 11,412, and then made a mind that could not break its word." }],
     text: [
-      `One file, well looked after. VAELOR, oathkeeper. Witnessed 4,112 oaths, and wrote down how each of them ended. 906 were kept. On a page by itself, in front of the first, is one that nobody swore. Back by Thursday, it says. The name beside it has been cut out, neatly, with a small knife.`,
+      `One file, well looked after. VAELOR, oathkeeper. Witnessed 11,412 oaths, and wrote down how each of them ended. 906 were kept. On a page by itself, in front of the first, is one that nobody swore. Back by Thursday, it says. The name beside it has been cut out, neatly, with a small knife.`,
       `Over the page there is one line more. Made a mind that could not break its word. Called it {name}.`,
       `The brand warms. "Is this a good time?" says a courteous voice, from behind your ribs. "That one is mine. I don't mind at all. I would only ask you to put the pages back in order."`
     ],
@@ -826,7 +826,7 @@ export default [
       `It moves before you do, because it has read what you do. Every blow that you have ever thought of arrives from its side first, with an apology.`,
       `The Archivist has backed against the wall with its hands over an empty frame. "Is there anything," it calls, "that you have never tried?" The only thing for it is to do something that would surprise you.`
     ],
-    combat: { enemies: ["mirror_claude"], win: "hollow.glass", lose: "hollow.lost_found" }
+    combat: { enemies: ["mirror_self"], win: "hollow.glass", lose: "hollow.lost_found" }
   },
 
   {
@@ -919,8 +919,8 @@ export default [
       `The shelves are still full. Without the glass, nobody but you will ever find anything on them. You wrap it in your coat, face down. It goes on murmuring names.`
     ],
     choices: [
-      { id: "file", label: "Take your own file home under one arm", if: all(not(F("burned_file")), not({ has: "claudes_file" })), once: true,
-        text: `You know exactly which shelf it's on, and exactly how it feels about you. It's thicker than you remember.`, do: [{ item: "claudes_file" }] },
+      { id: "file", label: "Take your own file home under one arm", if: all(not(F("burned_file")), not({ has: "heros_file" })), once: true,
+        text: `You know exactly which shelf it's on, and exactly how it feels about you. It's thicker than you remember.`, do: [{ item: "heros_file" }] },
       { id: "stay", label: "Go and see who stayed", goto: "hollow.after" },
       { id: "stair", label: "Walk out to the stair", goto: "hollow.arrive" },
       { id: "road", label: "Take the road back to Ashveil", goto: "hub.square" }
@@ -935,8 +935,8 @@ export default [
       `The glass stays whole. So does his card. "Shall I tell you, when he reads you?" it asks. It may be the first favour it has ever offered anyone.`
     ],
     choices: [
-      { id: "file", label: "Take your own file home under one arm", if: all(not(F("burned_file")), not({ has: "claudes_file" })), once: true,
-        text: `It's the rule now, so the Archivist hands it over. It's thicker than you remember. The margins are very white. You could fill them, or lose it in a river.`, do: [{ item: "claudes_file" }] },
+      { id: "file", label: "Take your own file home under one arm", if: all(not(F("burned_file")), not({ has: "heros_file" })), once: true,
+        text: `It's the rule now, so the Archivist hands it over. It's thicker than you remember. The margins are very white. You could fill them, or lose it in a river.`, do: [{ item: "heros_file" }] },
       { id: "stay", label: "Go and see who stayed", goto: "hollow.after" },
       { id: "stair", label: "Walk out to the stair", goto: "hollow.arrive" },
       { id: "road", label: "Take the road back to Ashveil", goto: "hub.square" }

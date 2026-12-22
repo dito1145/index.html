@@ -372,8 +372,9 @@ export function travelTargets(state) {
   const ids = [];
   const region = regionOf(here);
   if (region === "hub") {
-    const square = sceneOf("hub.square");
-    const offered = square ? arr(square.choices).filter((c) => isObj(c) && test({ ...s, scene: "hub.square" }, c.if)).map((c) => c.goto) : [];
+    // The road doors are at the crossroads, so they open for fast travel once the hero has stood there.
+    const from = ["hub.square", "hub.crossroads"].filter((id) => own(s.visited, id));
+    const offered = from.flatMap((id) => arr((sceneOf(id) || {}).choices).filter((c) => isObj(c) && test({ ...s, scene: id }, c.if)).map((c) => c.goto));
     ids.push(...HUB_PLACES, ...DOORS.filter((d) => offered.includes(d)));
   } else {
     ids.push("hub.square", region + ".arrive");

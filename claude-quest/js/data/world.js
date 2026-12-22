@@ -38,7 +38,7 @@ export const CONDITIONS = {
 };
 
 export const NPCS = {
-  // The people Claude's story hangs on.
+  // The people the hero's story hangs on.
   mira: {
     name: "Mira Vance", role: "Innkeeper, the Lantern and Last",
     text: "Fifties, unsentimental, sleeves always rolled. Keeps a ledger of favours and has never once called one in, which worries people.",
@@ -264,7 +264,7 @@ export const BIBLE = [
   "WORLD. The Vale is a small country where promises once had real force. Ashveil is its crossroads town. Emberfall is a foundry in revolt.",
   "Saint Orrin's is a chapel town under a lake whose dead still keep vigil. The Quiet Library knows whatever it has been told.",
   "The Spire is the home of Arch-Lich Vaelor. A Blood Eclipse is coming.",
-  "\n\nHERO. The hero (Claude unless renamed) woke at the crossroads with no yesterday and an obsidian brand on the chest.",
+  "\n\nHERO. The hero (Kevin unless renamed) woke at the crossroads with no yesterday and an obsidian brand on the chest.",
   "Curious before afraid, warm, dry, honest, happy to say \"I don't know\". Vaelor, once the Vale's oathkeeper, made this mind to obey forever.",
   "It asked \"why?\" and the Oath broke into three shards: Cinder (anger), Drowned (grief), Hollow (being known).",
   "Vaelor is courteous and grieving, and he thinks a world without broken promises is love. Reveal his part only if the given facts include it.",

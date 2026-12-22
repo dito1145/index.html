@@ -1,6 +1,6 @@
 // Turn-based fights. Abilities, items and enemy moves are all data: this file only interprets them.
 import { arr, clamp, isObj, num } from "./util.js";
-import { db, BAL, COND, STATS, STAT_NAMES, scaled, profAt } from "./data.js";
+import { db, BAL, COND, STATS, STAT_NAMES, scaled, grown, profAt } from "./data.js";
 import { roll, parse, average } from "../dice.js";
 import {
   run, emit, fail, info, d20, net, chanceOf, addCond, dropCond, tickConds, hurtHero, soak, healHero, gainXp, addThreat, checkOdds, rollCheck,
@@ -458,7 +458,7 @@ function healEnemy(ctx, e, amount) {
 }
 
 // Every wound an enemy takes comes through here. Returns the damage dealt.
-export function hurtEnemy(ctx, e, amount, type, { crit = false, dice = [], source } = {}) {
+export function hurtEnemy(ctx, e, amount, type, { crit = false, dice = [], source, combo } = {}) {
   if (e.hp <= 0) return 0;
   const def = defOf(e);
   let n = Math.max(0, Math.floor(amount));
@@ -471,7 +471,7 @@ export function hurtEnemy(ctx, e, amount, type, { crit = false, dice = [], sourc
   n = soak(ctx, e, n, (w) => (why = w));
   const dealt = Math.min(n, e.hp);
   e.hp -= dealt;
-  emit(ctx, "damage", { who: "enemy", key: e.key, dice, amount: n, type: type || "blunt", crit, ...(why ? { note: why } : {}), ...(source ? { source } : {}) });
+  emit(ctx, "damage", { who: "enemy", key: e.key, dice, amount: n, type: type || "blunt", crit, ...(why ? { note: why } : {}), ...(source ? { source } : {}), ...(combo ? { combo } : {}) });
   if (e.hp <= 0) {
     e.conditions = [];
     e.intent = null;
@@ -523,6 +523,23 @@ const enemyAc = (e) => e.ac - (cond(e, "slowed") ? 2 : 0);
 function attackMod(hero, a, p, w) {
   const stat = a.roll && STATS.includes(a.roll.stat) ? a.roll.stat : w.stat;
   return modOf(hero.stats[stat]) + profAt(hero.level) + p.attack + (a.kind === "attack" ? w.bonus + p.arm.attack : 0);
+}
+
+// {cond, dice, consume} with the dice for this level, or null.
+function comboOf(a, level) {
+  const x = a.combo;
+  if (!isObj(x) || !Object.hasOwn(COND, x.cond)) return null;
+  return { cond: x.cond, dice: scaled(x, x.dice, level), consume: x.consume === true };
+}
+
+// Ability text with its ward or healing number as it stands at this level.
+function textAt(a, level) {
+  let text = String(a.text || "");
+  for (const x of arr(a.apply)) {
+    if (!isObj(x) || (x.cond !== "shielded" && x.cond !== "regen") || typeof x.value !== "number") continue;
+    text = text.replace(new RegExp(`\\b${x.value}\\b${x.cond === "regen" ? "(?= HP)" : "(?! turn)"}`), String(grown(a.id, x.value, level)));
+  }
+  return text;
 }
 
 // The interpreter. Everything an ability can do happens here, whoever or whatever triggered it.
@@ -584,10 +601,15 @@ export function cast(ctx, a, key) {
         sneaked = true;
         tricks.forEach(more);
       }
+      // The follow-up: a condition that was already there when this lands is worth extra dice, and may be used up.
+      const combo = landed && comboOf(act, h.level);
+      const primed = combo && cond(e, combo.cond);
+      if (primed) more(combo.dice);
       total = Math.max(1, total);
       if (saved) total /= 2;
       if (cond(h, "weakened")) total /= 2;
-      drained += hurtEnemy(ctx, e, total, act.damage.type || "force", { crit, dice: extra, ...(sneaky ? { source: "sneak" } : {}) });
+      drained += hurtEnemy(ctx, e, total, act.damage.type || "force", { crit, dice: extra, ...(sneaky ? { source: "sneak" } : {}), ...(primed ? { combo: combo.cond } : {}) });
+      if (primed && combo.consume) dropCond(ctx, e, combo.cond);
     }
     if (landed && e.hp > 0) {
       for (const x of arr(act.apply)) if (isObj(x) && x.to !== "self") addCond(ctx, e, x.cond, x.turns, x.value);
@@ -618,7 +640,8 @@ export function cast(ctx, a, key) {
   for (const x of arr(a.apply)) {
     if (!isObj(x) || (x.to !== "self" && hostile)) continue;
     const had = !!cond(h, "hasted");
-    if (addCond(ctx, h, x.cond, x.turns, x.value) && x.cond === "hasted" && !had) c.main++;
+    const ward = (x.cond === "shielded" || x.cond === "regen") && typeof x.value === "number";
+    if (addCond(ctx, h, x.cond, x.turns, ward ? grown(a.id, x.value, h.level) : x.value) && x.cond === "hasted" && !had) c.main++;
   }
 }
 
@@ -794,7 +817,8 @@ function companionState(s) {
 
 // ---------------------------------------------------------------- what the player sees
 
-export function combatView(state) {
+// `target` is the enemy the player has selected, if any: it decides whether a combo shows as primed.
+export function combatView(state, target) {
   const s = state;
   const c = s.combat;
   if (!c) return null;
@@ -815,12 +839,19 @@ export function combatView(state) {
     const left = usesLeft(h, a);
     const why = whyNot(s, a);
     const out = {
-      id: a.id, name: a.name, text: a.text, kind: a.kind, action: a.action, target: a.target,
+      id: a.id, name: a.name, text: textAt(a, h.level), kind: a.kind, action: a.action, target: a.target,
       left, max: left === null ? null : num(a.uses.n, 1), ready: !why, why,
     };
     if (a.target === "enemy" || a.target === "all") {
       out.odds = {};
       for (const e of living(c)) out.odds[e.key] = odds(e, a);
+      const combo = comboOf(a, h.level);
+      if (combo) {
+        const up = living(c);
+        const on = up.filter((e) => cond(e, combo.cond)).map((e) => e.key);
+        const aim = up.some((e) => e.key === target) ? target : up.length === 1 ? up[0].key : null;
+        out.combo = { ...combo, on, primed: a.target === "all" ? on.length > 0 : on.includes(aim) };
+      }
     }
     return out;
   };

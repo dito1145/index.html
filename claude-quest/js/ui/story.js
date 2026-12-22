@@ -127,7 +127,7 @@ export function storyScreen({ events = [], restored = false, won = null } = {}) 
     const since = log.slice(from + 1).filter((e) => ["text", "choice", "player", "dm", "narrative", "say"].includes(e.kind));
     if (from < 0 || !since.length || s.combat) return;
     const seen = new Set(view.paragraphs);
-    const extra = h("div", { class: "beat" });
+    const extra = h("div", { class: "beat shown" });
     for (const e of since) {
       if (e.kind === "choice" || e.kind === "player" || e.kind === "say") extra.append(h("p", { class: "said", text: e.text }));
       else for (const t of paragraphs(e.text)) if (!seen.has(t)) { seen.add(t); extra.append(h("p", { text: t })); }

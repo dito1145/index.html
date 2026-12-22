@@ -466,7 +466,7 @@ function newState(extra = {}) {
     quests: {}, notes: ["Mira keeps a ledger."], ending: null, combat: null, pendingLevels: 0, aiChoices: [],
     log: [{ turn: 1, kind: "text", text: "The bell rings nine." }, { turn: 2, kind: "gain", text: "+5 XP" }],
     hero: {
-      name: "Claude", species: "human", cls: "fighter", level: 2, xp: 0, stats: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
+      name: "Kevin", species: "human", cls: "fighter", level: 2, xp: 0, stats: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
       skills: ["athletics"], saves: [], abilities: ["strike", "spent_one"], uses: {}, hp: 10, maxHp: 20, conditions: [], gold: 10,
       items: [{ id: "healing_potion", qty: 2 }], gear: {}, hitDice: 2,
     },
@@ -1075,7 +1075,7 @@ const ready = ["hub", "cinder", "drowned", "hollow", "finale"].every((f) => fs.e
 describe("with the real engine and story", { skip: ready ? false : "js/story is not complete yet" }, () => {
   let engine;
   let scenes;
-  const start = (cls = "fighter", seed = 5) => engine.createGame({ name: "Claude", species: "human", cls, seed }).state;
+  const start = (cls = "fighter", seed = 5) => engine.createGame({ name: "Kevin", species: "human", cls, seed }).state;
   beforeEach(async () => {
     engine ??= await import("../js/engine.js");
     scenes ??= (await import("../js/story/index.js")).SCENES;

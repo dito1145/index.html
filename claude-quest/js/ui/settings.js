@@ -224,7 +224,7 @@ export function openSettings() {
         toggle("Reduce motion", "Still dice, no shaking, no drifting.", isCalm(), (v) => changeSettings({ calm: v }))),
       h("section", { class: "set-group" }, h("h3", { text: "Journeys" }), kind, list),
       h("details", { class: "about" }, h("summary", { text: "About this game" }),
-        h("p", { text: "Claude and the Sundered Oath is a one-player tabletop adventure that runs on your device. Nothing you do is sent anywhere unless you switch on the live dungeon master, which sends the current scene and what you type to Claude." }),
+        h("p", { text: "Kevin and the Sundered Oath is a one-player tabletop adventure that runs on your device. Nothing you do is sent anywhere unless you switch on the live dungeon master, which sends the current scene and what you type to Claude." }),
         h("p", { class: "legal", text: SRD })),
     ],
   });

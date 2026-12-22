@@ -5,7 +5,7 @@ import { STATS, abilityGlyph, explainAbility, usesText, vital } from "./info.js"
 import { toggle } from "./settings.js";
 import { beginGame } from "./title.js";
 
-const DRAFT = { name: "Claude", species: "wakened", cls: "oathbinder", hardcore: false, seed: "claude" };
+const DRAFT = { name: "Kevin", species: "wakened", cls: "oathbinder", hardcore: false, seed: "kevin" };
 let draft = { ...DRAFT };
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 const reduced = () => document.documentElement.classList.contains("calm");
@@ -113,7 +113,7 @@ export function createScreen() {
     const s = speciesOf(draft.species);
     const c = classOf(draft.cls);
     let hero;
-    try { hero = engine.previewHero({ name: draft.name || "Claude", species: s.id, cls: c.id }); } catch (_) { hero = { stats: {}, hp: 10, maxHp: 10, abilities: [], skills: [] }; }
+    try { hero = engine.previewHero({ name: draft.name || "Kevin", species: s.id, cls: c.id }); } catch (_) { hero = { stats: {}, hp: 10, maxHp: 10, abilities: [], skills: [] }; }
     let d = {};
     try { d = engine.derived(hero) || {}; } catch (_) { /* numbers left out */ }
     face.style.setProperty("--tint", c.color || "#ff7a3c");
@@ -150,7 +150,7 @@ export function createScreen() {
     try {
       audio.unlock();
       sfx("page");
-      const chosen = { ...draft, name: (draft.name || "").trim() || "Claude" };
+      const chosen = { ...draft, name: (draft.name || "").trim() || "Kevin" };
       await beginGame(chosen);
       draft = { ...DRAFT };
     } catch (error) { report(error, "The game could not begin. Try again."); begin.disabled = false; }

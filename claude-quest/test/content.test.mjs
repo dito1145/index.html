@@ -113,6 +113,12 @@ describe("data", () => {
       if (a.damage && a.target === "self") bad.push(`${at}: damages self`);
       if (a.heal && !goodDice(a.heal.dice)) bad.push(`${at}: heal ${JSON.stringify(a.heal)}`);
       for (const s of arr(a.scale)) if (!(s.level > 1 && s.level <= 10) || !goodDice(s.dice)) bad.push(`${at}: scale ${JSON.stringify(s)}`);
+      if (a.combo) {
+        if (!COND[a.combo.cond] || COND[a.combo.cond].good) bad.push(`${at}: combo condition ${a.combo.cond}`);
+        if (!goodDice(a.combo.dice) || typeof a.combo.consume !== "boolean") bad.push(`${at}: combo ${JSON.stringify(a.combo)}`);
+        for (const s of arr(a.combo.scale)) if (!(s.level > 1 && s.level <= 10) || !goodDice(s.dice)) bad.push(`${at}: combo scale ${JSON.stringify(s)}`);
+        if (!a.damage || a.target === "self") bad.push(`${at}: a combo needs damage and a foe`);
+      }
       for (const t of arr(a.tags)) if (!TAGS.includes(t)) bad.push(`${at}: tag ${t}`);
       checkApply(a.apply, bad, at);
       if (a.passive) checkPassive(a.passive, bad, at);
@@ -128,6 +134,18 @@ describe("data", () => {
       for (const k of arr(s.skills)) if (!SKILL_STAT[k]) bad.push(`${at}: skill ${k}`);
       for (const k of arr(s.traits)) if (!hasKey(D.ABILITIES, k)) bad.push(`${at}: trait ${k}`);
       if (!s.look || !FEATURES.includes(s.look.feature) || !arr(s.look.skin).length) bad.push(`${at}: look`);
+    }
+    report(bad);
+  });
+  test("every class can set up and land a combo by level 3", () => {
+    const bad = [];
+    for (const c of list(D.CLASSES)) {
+      const early = [...arr(c.start).map((id) => [id, 1]), ...[2, 3].flatMap((n) => arr((c.choices || {})[n]).map((id) => [id, n]))];
+      const works = early.some(([id, n]) => {
+        const combo = (D.ABILITIES[id] || {}).combo;
+        return combo && early.some(([other, m]) => other !== id && (m === 1 || m !== n) && arr((D.ABILITIES[other] || {}).apply).some((x) => x.to === "target" && x.cond === combo.cond));
+      });
+      if (!works) bad.push(`class ${c.id}: no combo it can set up itself by level 3`);
     }
     report(bad);
   });

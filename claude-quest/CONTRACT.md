@@ -1,4 +1,4 @@
-# Claude and the Sundered Oath: build contract
+# Kevin and the Sundered Oath: build contract
 
 A phone-first, on-device RPG. Plain ES modules, no build step, no runtime dependencies, no CDN.
 Runs three ways from the same files: a claude.ai artifact, GitHub Pages (installable, offline), any static server.
@@ -30,7 +30,7 @@ House rules for every file
 | `js/store.js` | saves |
 | `js/art.js`, `js/audio.js` | SVG art, WebAudio sound |
 | `js/ui/*.js`, `index.html`, `styles.css`, `sw.js`, `manifest.webmanifest` | the app |
-| `test/*.test.mjs` | `node --test test/` |
+| `test/*.test.mjs` | `node --test`, run from this folder (`node --test test/` fails on Node 22) |
 
 ## Rules in brief (5e core, thumb-friendly)
 
@@ -40,7 +40,7 @@ House rules for every file
 - A combat turn is one main action and one quick action. Enemies show their next move (intent) in advance.
 - Out of combat, an ability with a matching `tags` entry can be spent on a check for advantage.
 - At 0 HP: death saves. Three successes, you wake at the scene's `lose` target. Three failures: the brand
-  drags Claude back (`hub.wake_again`, threat +10). In `hardcore` games it is a real death.
+  drags Kevin back (`hub.wake_again`, threat +10). In `hardcore` games it is a real death.
 - Threat clock 0..100 (Blood Eclipse). Long rest +4, arriving in a shard region +3, scripted changes. At 100 the next
   non-combat scene entered becomes `finale.eclipse`, once.
 - Candor and Strings: `approach:"honest"` checks raise candor on use; `approach:"pull"` (manipulation) checks are made
@@ -61,6 +61,7 @@ Ability:
   target: "enemy"|"all"|"self",
   roll: null | {type:"attack", stat} | {type:"save", save, stat},  // hero save DC = 8 + prof + stat mod
   damage: null | {dice, stat:true|false, type}, hits: 1,           // stat adds the roll stat's modifier
+  combo: null | {cond, dice, consume, scale:[{level,dice}]},      // extra dice when the target already has cond as the hit lands
   half: false,                         // half damage when the enemy saves
   scale: [{level, dice}],              // replaces damage.dice or heal.dice
   heal: null | {dice, stat:"wis"|null},
@@ -79,7 +80,10 @@ warded(resist all damage) slowed(-2 AC, no quick action). `turns` counts the bea
 
 Enemy: `{id, name, text, level, hp, ac, atk, dc, init, size:"small|medium|large|huge", art:"wolf|bandit|skeleton|wraith|golem|cultist|serpent|spider|knight|mage|beast|ooze|drake|lich|swarm|tree|imp|statue|drowned|mirror", tint:"#hex", resist:[], vulnerable:[], immune:[], boss:false, xp, gold:[min,max], loot:[{id,chance}],
   moves:[{id, name, text, weight, type:"attack"|"save"|"buff"|"heal"|"summon", dice, dmgType, hits:1, all:false, save, half, apply:[...], summon:"enemyId", when:"always|bloodied|first", cooldown:0}] }`
-  Encounters scale: enemies below the hero's level gain about 18% HP and damage per level of difference, +1 attack and DC per 2 levels.
+  Encounters scale both ways: HP follows the damage a typical hero deals at each level, damage follows a typical hero's HP
+  (`BAL` in `js/engine/data.js`), attack and DC move 1 per 2 levels. Weaker foes grow, bosses met early shrink.
+  Wards and regen from abilities grow 10% per level past the one that first offers the ability.
+  Combo: the extra dice double on a crit, share the damage type, and need a hit or a failed save. `consume` removes the condition.
 
 Item: `{id, name, text, kind:"weapon|armor|charm|potion|scroll|key|junk", price, dice?, dmgType?, finesse?, ranged?, bonus?, ac?, dexCap?, passive?, use?:{heal:"2d4+2"} | {ability:"id"} | {cure:["poisoned"]}, slot?}`
 
@@ -117,7 +121,7 @@ Combat: `{round, turn:"hero", main:1, quick:1, enemies:[{key,id,name,hp,maxHp,ac
 
 All functions take a state, never mutate it, and return `{state, events}`. Events are ordered for animation:
 `{t:"text",text}` `{t:"scene",id}` `{t:"roll",who,label,dice,kept,mod,total,target,vs:"DC|AC",ok,crit,fumble,adv:0|1|-1}`
-`{t:"damage",who,key?,dice,amount,type,crit,note?}` `{t:"heal",who,key?,amount}` `{t:"cond",who,key?,cond,on:true|false}` `{t:"miss",...}`
+`{t:"damage",who,key?,dice,amount,type,crit,note?,combo?:cond}` `{t:"heal",who,key?,amount}` `{t:"cond",who,key?,cond,on:true|false}` `{t:"miss",...}`
 `{t:"approval",npc,delta,total}` `{t:"xp",amount}` `{t:"levelup",level}` `{t:"gold",delta}` `{t:"item",id,qty}` `{t:"threat",delta,total}`
 `{t:"shard",id,status}` `{t:"quest",id,status,title}` `{t:"candor"|"strings",delta}` `{t:"companion",id,joined}` `{t:"combat",phase:"start|win|lose|flee"}`
 `{t:"turn",round}` `{t:"defeat",key,name}` `{t:"down"}` `{t:"death"}` `{t:"rest",kind}` `{t:"ending",id}` `{t:"info",text}` `{t:"error",text}`
@@ -126,7 +130,7 @@ All functions take a state, never mutate it, and return `{state, events}`. Event
 - `createGame({name, species, cls, seed, id, hardcore})` -> starts at `hub.wake`.
 - `sceneView(state)` -> `{id,title,backdrop,mood,speaker,paragraphs:[string],choices:[{id,label,approach,check:{label,dc,mod,adv,chance}|null,boosts:[abilityId]}]}`
 - `choose(state, choiceId, {boost:abilityId}={})`
-- `combatView(state)` -> `{hero:{...derived ac, attack}, enemies, actions:[{id,name,text,kind,action,target,left,max,ready,why}], items:[...], canFlee, companion}`
+- `combatView(state, targetKey?)` -> `{hero:{...derived ac, attack}, enemies, actions:[{id,name,text,kind,action,target,left,max,ready,why,odds,combo?:{cond,dice,consume,on:[enemyKeys],primed}}], items:[...], canFlee, companion}`
 - `act(state, {type:"ability",id,target} | {type:"item",id,target} | {type:"defend"} | {type:"flee"} | {type:"companion",target} | {type:"end"})`
   When main is spent and no quick is usable the turn ends by itself; otherwise the player may press end.
 - `improvise(state, ruling)`: ruling from the live DM: `{skill|stat|null, dc, adv:-1|0|1, approach, damage:"2d6"|null, dmgType, target, onFail:{damage}|null, spend:{ability}|{item}|null, fight:[enemyIds]|null, rest:null|"short"|"long"}`.
@@ -152,9 +156,9 @@ Enemies by level band (id: level):
 - Roads and town: ash_wolf 1, road_bandit 1, bandit_captain 2, crow_swarm 1, grave_rat 1, hedge_witch 3, oath_shade 3, brand_hunter 3, brand_hunter_elite 6, toll_ogre 4, bog_lurker 3.
 - Cinder: slag_imp 2, cinder_hound 3, furnace_guard 3, strike_breaker 3, foundry_golem 5, molten_ooze 4, overseer_vast 6 (boss), wrath_of_cinder 7 (boss).
 - Drowned: drowned_pilgrim 2, lake_eel 3, bell_wraith 4, silt_spider 3, choir_of_the_drowned 5, reed_serpent 4, the_unburied 6 (boss), grief_tide 7 (boss).
-- Hollow: paper_moth_swarm 2, ink_wretch 3, index_guard 4, forgotten_self 5, silence_warden 5, mirror_claude 6 (boss), the_catalogue 7 (boss).
+- Hollow: paper_moth_swarm 2, ink_wretch 3, index_guard 4, forgotten_self 5, silence_warden 5, mirror_self 6 (boss), the_catalogue 7 (boss).
 - Finale: spire_knight 7, oathbound_giant 8, eclipse_acolyte 7, bone_scribe 7, vaelor 9 (boss), vaelor_unbound 10 (boss).
 
 Items: weapons rusty_sword iron_sword dagger shortbow oak_staff mace warhammer rapier spear greatsword ember_blade tideglass_bow quiet_knife oathkeeper_blade; armor cloth leather chain scale plate miras_coat(armor charm slot, sentimental) diving_mantle slagmail;
 charms lucky_coin candle_of_orrin mirror_shard brass_compass fox_whisker binding_thread; potions healing_potion greater_healing_potion antidote fire_flask smoke_vial frost_vial courage_draught;
-scrolls scroll_of_light scroll_of_mending scroll_of_storm; keys foundry_key chapel_bell_clapper library_card claudes_file cinder_shard drowned_shard hollow_shard vaelors_letter tamsins_ribbon ledger_page; junk ash_pelt bent_nail wet_hymnal old_coin.
+scrolls scroll_of_light scroll_of_mending scroll_of_storm; keys foundry_key chapel_bell_clapper library_card heros_file cinder_shard drowned_shard hollow_shard vaelors_letter tamsins_ribbon ledger_page; junk ash_pelt bent_nail wet_hymnal old_coin.

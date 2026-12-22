@@ -1,4 +1,4 @@
-// Claude and the Sundered Oath: all sound, synthesised with WebAudio. No files, no libraries.
+// Kevin and the Sundered Oath: all sound, synthesised with WebAudio. No files, no libraries.
 // Nothing is created until unlock() is called from a tap. The whole graph sleeps when the page is hidden.
 //
 // Music is written one bar at a time: slow chords, a few plucked notes chosen from the chord, and now and

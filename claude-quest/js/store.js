@@ -8,7 +8,7 @@
 //   exportCode(state)  -> "CQ1D.<data>.<checksum>"
 //   importCode(code)   -> { ok: true, state } | { ok: false, error }   does not save by itself
 
-const DB_NAME = "claude-quest";
+const DB_NAME = "sundered-oath";
 const TABLES = ["saves", "kv"];
 const LOCAL_PREFIX = "cq.";
 const OPEN_TIMEOUT_MS = 3000;

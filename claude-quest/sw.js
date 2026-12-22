@@ -2,7 +2,7 @@
 // Change VERSION with every release: a new version gets a new cache and the old one is removed.
 // test/ui.mjs fails if FILES and the folder disagree.
 const VERSION = "2026-12-22.1";
-const CACHE = "claude-quest-" + VERSION;
+const CACHE = "sundered-oath-" + VERSION;
 
 const FILES = [
   "./",
@@ -12,6 +12,7 @@ const FILES = [
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/icon-512-maskable.png",
   "./js/art.js",
   "./js/audio.js",
   "./js/dice.js",
@@ -26,7 +27,6 @@ const FILES = [
   "./js/data/species.js",
   "./js/data/world.js",
   "./js/dm/fallback.js",
-  "./js/dm/lines.js",
   "./js/dm/prompts.js",
   "./js/dm/swarm.js",
   "./js/dm/transport.js",
@@ -76,7 +76,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith("claude-quest-") && name !== CACHE) await caches.delete(name);
+      if (name.startsWith("sundered-oath-") && name !== CACHE) await caches.delete(name);
     }
     await self.clients.claim();
   })());

@@ -409,7 +409,7 @@ test("checkState leaves a good save alone", () => {
 const ready = ["hub", "cinder", "drowned", "hollow", "finale"].every((f) => fs.existsSync(new URL(`../js/story/${f}.js`, import.meta.url)));
 test("a real game goes out and comes back the same, and plays on", { skip: ready ? false : "js/story is not complete yet" }, async () => {
   const engine = await import("../js/engine.js");
-  let { state } = engine.createGame({ name: "Claude", species: "human", cls: "wizard", seed: 11 });
+  let { state } = engine.createGame({ name: "Kevin", species: "human", cls: "wizard", seed: 11 });
   for (let i = 0; i < 30 && !state.ending; i++) {
     if (state.combat) break;
     const open = engine.sceneView(state).choices.filter((c) => !c.blocked);

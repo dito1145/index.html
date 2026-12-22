@@ -1,4 +1,4 @@
-// Playable peoples. Claude's mind is the constant; this is only the body it woke up in.
+// Playable peoples. Kevin's mind is the constant; this is only the body it woke up in.
 
 export const SPECIES = [
   {

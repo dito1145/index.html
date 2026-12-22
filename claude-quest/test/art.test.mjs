@@ -25,7 +25,7 @@ function check(svg, name, box) {
   assert.doesNotMatch(svg, /NaN|undefined|Infinity|null|\[object/, `${name}: stray value`);
   assert.doesNotMatch(svg, /<(script|style|foreignObject|image)\b|\son\w+=|javascript:/i, `${name}: unsafe markup`);
   const open = [];
-  const rest = svg.replace(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z:-]+="[^"<>]*")*)\s*(\/?)>/g, (_, end, tag, attrs, self) => {
+  const rest = svg.replace(/<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z0-9:-]+="[^"<>]*")*)\s*(\/?)>/g, (_, end, tag, attrs, self) => {
     if (end) assert.equal(open.pop(), tag, `${name}: closes ${tag}`);
     else if (!self) open.push(tag);
     const names = [...attrs.matchAll(/\s([a-zA-Z:-]+)=/g)].map((m) => m[1]);

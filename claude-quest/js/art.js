@@ -1,4 +1,4 @@
-// Claude and the Sundered Oath: all picture art, generated as SVG strings.
+// Kevin and the Sundered Oath: all picture art, generated as SVG strings.
 // Pure: same arguments, same string. No DOM, no network, no clock, no Math.random.
 // Everything that reaches the markup is a known id, a number, or a validated hex colour.
 // Light always comes from the upper right (the moon). Palette: obsidian, ember, teal, bone.
@@ -1465,7 +1465,7 @@ export function titleArt() {
   s += c.glow(214, 540, 84, 26, '#ffb27a', 0.55, 'art-glow');
   // the signpost
   s += lit('M252 548L254 470L261 469L263 548Z', '#140c1a', '#ffb98a', -1.6, 0) + lit('M246 476L282 471L290 477L283 485L246 487Z', '#24162a', '#ffd0a0', -1.2, 1.2) + lit('M268 492L236 490L228 497L236 504L268 503Z', '#1c1122', '#ffd0a0', -1.2, 1.2) + C(257.5, 467, 2.4, '#ffd0a0');
-  // Claude, in a borrowed coat, and somebody who says they are an old friend
+  // The hero, in a borrowed coat, and somebody who says they are an old friend
   s += E(208, 548, 26, 4, '#0b0812', op(0.7)) + P('M208 492C186 496 168 512 146 510C158 520 152 526 140 530C160 538 178 534 194 546Z', '#a8382e') + P('M206 494C190 500 172 512 156 512C172 518 184 518 200 530Z', '#e0633e');
   s += lit('M209 489C198 491 194 504 193 518L189 545Q200 550 210 547Q220 550 230 545L225 518C223 504 220 491 209 489Z', c.lg('#5a3a48', '#1a1024'), '#ffd0a0', -1.8, 0.4) + P('M203 545L202 552H209L210 545ZM214 545L215 552H222L220 545Z', '#0b0812') + P('M206 492H213L212 520L209 526L206 520Z', '#120a18');
   s += c.glow(209.5, 504, 20, 20, EMBER, 1, 'art-glow') + brokenRing(209.5, 504, 3.4, EMBER, 1.4, 0.8) + slit(209.5, 504, 2.8, 1.9, HOT);
